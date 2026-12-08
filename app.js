@@ -20,6 +20,8 @@ const EXAM2_VERB_MODES=PAST_TABLES.map((verbs,index)=>{
  VERB_MODES[mode]={...VERB_MODES.past,title,verbs};
  return mode;
 });
+VERB_MODES["past-table-all"]={...VERB_MODES.past,title:"Todos los verbos",verbs:PAST_TABLES.flat()};
+EXAM2_VERB_MODES.push("past-table-all");
 const S={voiceContext:null,voiceMeter:null,screenLock:null,micTrack:null,micError:"",legacyMicUsed:false,verbMode:null,speed:1,qlang:"es",alang:"en",showEach:true,items:[],i:0,log:new Map(),st:null,abort:null,run:false};
 const fmt=s=>String(s/60|0).padStart(2,"0")+":"+String(s%60|0).padStart(2,"0");
 const mk=(n,l,es,en,kind="q",ord=0)=>({n,l,es,en,kind,ord});
@@ -44,7 +46,8 @@ function build(mode,chosen,rnd,verbCount=20){
   const items=(verbMode.verbs||VERBOS).map((verb,i)=>({
    n:"#"+(i+1),kind:"verb",base:verb[0],answer:verb[verbMode.form]
   }));
-  return verbMode.verbs?items:shuf(items).slice(0,verbCount===10?10:20);
+  const shuffled=shuf(items);
+  return verbMode.verbs?shuffled:shuffled.slice(0,verbCount===10?10:20);
  }
  if(mode==="exam2")return EXAM2_GROUPS.flatMap(([,items])=>items);
  if(mode==="exam2-section"){
@@ -233,7 +236,8 @@ function home(){
  ];
  const verbOptions=modes=>modeOptions(modes.map(mode=>{
   const config=VERB_MODES[mode];
-  return [mode,config.title,`${(config.verbs||VERBOS).length} verbos. ${config.instruction}`];
+  const detail=config.verbs?`${config.verbs.length} verbos en orden aleatorio.`:`${VERBOS.length} verbos. ${config.instruction}`;
+  return [mode,config.title,detail];
  }));
  A.innerHTML=`
   <section class="hero">
