@@ -98,5 +98,13 @@
   "follow": "audio_verbos/follow.wav",
   "happen": "audio_verbos/happen.wav",
   "dance": "audio_verbos/dance.wav",
-  "smile": "audio_verbos/smile.wav"
+  "smile": "audio_verbos/smile.wav",
+  "build": "audio_verbos/build.wav",
+  "can": "audio_verbos/can.wav",
+  "cost": "audio_verbos/cost.wav",
+  "fly": "audio_verbos/fly.wav",
+  "forget": "audio_verbos/forget.wav",
+  "sleep": "audio_verbos/sleep.wav",
+  "understand": "audio_verbos/understand.wav",
+  "wake": "audio_verbos/wake.wav"
 }

@@ -14,6 +14,12 @@ const VERB_MODES={
  present:{title:"Presente con he, she, it",form:3,instruction:"Di la forma de tercera persona.",phrase:"She",answerForm:"el verbo en presente"},
  ing:{title:"Presente continuo",form:4,instruction:"Di la forma terminada en -ing.",phrase:"I am",answerForm:"el verbo en -ing"}
 };
+const EXAM2_VERB_MODES=PAST_TABLES.map((verbs,index)=>{
+ const mode="past-table-"+(index+1);
+ const title="De "+verbs[0][0]+" a "+verbs.at(-1)[0];
+ VERB_MODES[mode]={...VERB_MODES.past,title,verbs};
+ return mode;
+});
 const S={voiceContext:null,voiceMeter:null,screenLock:null,micTrack:null,micError:"",legacyMicUsed:false,verbMode:null,speed:1,qlang:"es",alang:"en",showEach:true,items:[],i:0,log:new Map(),st:null,abort:null,run:false};
 const fmt=s=>String(s/60|0).padStart(2,"0")+":"+String(s%60|0).padStart(2,"0");
 const mk=(n,l,es,en,kind="q",ord=0)=>({n,l,es,en,kind,ord});
@@ -26,13 +32,31 @@ function allQ(lo=1,hi=199){
  return Object.keys(D.lessons).flatMap(lesson=>lessonQuestions(lesson,lo,hi));
 }
 function revI(t,kind="q"){const[b,qs]=D.reviews[t];return qs.map(([es,en],i)=>mk(`R&C ${t}-${i+1}`,"Review "+t,es,en,kind,b+i))}
+const EXAM2_GROUPS=Object.entries(D.exam2).map(([lesson,questions],group)=>[
+ lesson,questions.map(([es,en,answerEs,answerEn],index)=>({
+  ...mk("#"+(group*5+index+1),lesson,es,en,"exam2"),
+  example:{es:answerEs,en:answerEn}
+ }))
+]);
 function build(mode,chosen,rnd,verbCount=20){
  const verbMode=VERB_MODES[mode];
  if(verbMode){
-  const items=VERBOS.map((verb,i)=>({
+  const items=(verbMode.verbs||VERBOS).map((verb,i)=>({
    n:"#"+(i+1),kind:"verb",base:verb[0],answer:verb[verbMode.form]
   }));
-  return shuf(items).slice(0,verbCount===10?10:20);
+  return verbMode.verbs?items:shuf(items).slice(0,verbCount===10?10:20);
+ }
+ if(mode==="exam2")return EXAM2_GROUPS.flatMap(([,items])=>items);
+ if(mode==="exam2-section"){
+  const items=EXAM2_GROUPS.filter(([section])=>chosen.includes(section)).flatMap(([,items])=>items);
+  return rnd?shuf(items):items;
+ }
+ if(mode==="exam2-mix"||mode==="exam2-simulation"){
+  const review="Review & Check 7 & 8";
+  const questions=EXAM2_GROUPS.filter(([section])=>section!==review).flatMap(([,items])=>items);
+  if(mode==="exam2-mix")return shuf(questions).slice(0,15);
+  const reviewItems=EXAM2_GROUPS.find(([section])=>section===review)[1];
+  return shuf(questions).slice(0,5).concat(shuf(reviewItems).slice(0,2));
  }
  if(mode=="mix")return shuf(allQ()).slice(0,15);
  if(mode=="exam"){const p1=shuf(allQ(81,115)).slice(0,5),p2=shuf(revI("5&6","expand")).slice(0,2);p2[0].pre=PRE;return p1.concat(p2)}
@@ -56,6 +80,7 @@ function dyn(o,lang){
  return null}
 function model(it,lang="en"){
  if(it.kind==="verb")return it.answer;
+ if(it.example)return it.example[lang];
  if(it.kind==="ask"){
   const q=D.lessons[it.l].qs;
   return "Example question: "+q[Math.random()*q.length|0][2];
@@ -66,10 +91,20 @@ function model(it,lang="en"){
 /* ---------- pantallas ---------- */
 const waveform = '<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
 function modeOptions(modes){
- return modes.map(([value,title,detail])=>`
-  <label class="mode"><input type="radio" name="mode" value="${value}">
+ return modes.map(([value,title,detail,disabled])=>`
+  <label class="mode"><input type="radio" name="mode" value="${value}"${disabled?" disabled":""}>
    <span><strong>${title}</strong><small>${detail}</small></span>
   </label>`).join("");
+}
+function sectionPicker(id,title,sections){
+ return `<fieldset class="lesson-settings section-picker" id="${id}" hidden>
+  <legend>${title}</legend>
+  <div class="chips">${sections.map(([value,label],i)=>`<label><input type="checkbox" class="lc" value="${esc(value).replace(/"/g,"&quot;")}" ${i?"":"checked"}>${esc(label)}</label>`).join("")}</div>
+  <div class="row">
+   <button type="button" class="alt sm" data-section-selection="all">Todas</button>
+   <button type="button" class="alt sm" data-section-selection="none">Ninguna</button>
+  </div>
+ </fieldset>`;
 }
 const verbFormWords=form=>form.split("/");
 const VERBS_PER_PAGE=10;
@@ -184,6 +219,7 @@ function showPronunciation(record=true){
  setupPronunciation();
  focusScreen();
 }
+let practiceTab=0;
 function home(){
  stopPronunciation();
  $("#open-pronunciation").removeAttribute("aria-current");
@@ -193,8 +229,12 @@ function home(){
   ["free","Práctica libre","Recorre las preguntas del banco principal."],
   ["lesson","Por lección","Elige los temas que quieres practicar."],
   ["mix","Mix","Responde 15 preguntas al azar, sin Review & Check."],
-  ["exam","Simulacro Examen Oral #3","Practica con las lecciones 5 y 6."]
+  ["exam","Simulacro de lecciones 5 y 6","Practica con preguntas y ejercicios de esas lecciones."]
  ];
+ const verbOptions=modes=>modeOptions(modes.map(mode=>{
+  const config=VERB_MODES[mode];
+  return [mode,config.title,`${(config.verbs||VERBOS).length} verbos. ${config.instruction}`];
+ }));
  A.innerHTML=`
   <section class="hero">
    <div class="hero-copy">
@@ -207,28 +247,34 @@ function home(){
   <form id="practice" onsubmit="event.preventDefault();start()">
    ${SRC?"":'<p class="notice">Tu navegador no tiene reconocimiento de voz. Puedes responder en voz alta y tocar “Ver respuesta”.</p>'}
    <section class="box setup">
-    <div class="practice-tabs" id="practice-tabs" role="tablist" aria-label="Tipo de práctica">
-     <button type="button" class="alt" role="tab" id="practice-modes-tab" aria-controls="practice-modes" aria-selected="true">Modo de práctica</button>
-     <button type="button" class="alt" role="tab" id="verb-modes-tab" aria-controls="verb-modes" aria-selected="false" tabindex="-1">Práctica de verbos</button>
+    <div class="practice-tabs" id="practice-tabs" role="tablist" aria-label="Secciones de práctica">
+     <button type="button" class="alt" role="tab" id="practice-modes-tab" aria-controls="practice-modes" aria-selected="true">Examen 1</button>
+     <button type="button" class="alt" role="tab" id="exam2-modes-tab" aria-controls="exam2-modes" aria-selected="false" tabindex="-1">Examen 2</button>
+     <button type="button" class="alt" role="tab" id="verb-modes-tab" aria-controls="verb-modes" aria-selected="false" tabindex="-1">Verbos generales</button>
     </div>
     <div class="modes" id="practice-modes" role="tabpanel" aria-labelledby="practice-modes-tab">
      ${modeOptions(modes)}
     </div>
+    <div class="modes exam2-modes" id="exam2-modes" role="tabpanel" aria-labelledby="exam2-modes-tab" hidden>
+     <h3>Preguntas del examen</h3>
+     ${modeOptions([
+      ["exam2","Cuestionario completo","Las 40 preguntas de Question Time 1B y Review & Check 7 & 8."],
+      ["exam2-section","Por sección","Elige una o varias lecciones, el episodio de inglés práctico o el repaso."],
+      ["exam2-mix","Mix","15 preguntas al azar de las lecciones y Practical English."],
+      ["exam2-simulation","Simulacro del Examen 2","5 preguntas al azar y 2 de Review & Check 7 & 8."]
+     ])}
+     <h3>Verbos en pasado simple</h3>
+     ${verbOptions(EXAM2_VERB_MODES)}
+    </div>
     <div class="modes" id="verb-modes" role="tabpanel" aria-labelledby="verb-modes-tab" hidden>
-     ${modeOptions(Object.entries(VERB_MODES).map(([mode,config])=>[
-      mode,config.title,`${VERBOS.length} verbos. ${config.instruction}`
-     ]))}
+     ${verbOptions(Object.keys(VERB_MODES).filter(mode=>!EXAM2_VERB_MODES.includes(mode)))}
     </div>
     <section class="session-settings" id="session-settings" aria-labelledby="settings-title" hidden>
      <h2 id="settings-title">Ajustes de sesión</h2>
-     <div class="lesson-settings" id="lessons" hidden>
-      <h3>Lecciones y repasos</h3>
-      <div class="chips">${LK.map((k,i)=>`<label><input type="checkbox" class="lc" value="${esc(k)}" ${i?"":"checked"}>${esc(k)}</label>`).join("")}</div>
-      <div class="row">
-       <button type="button" class="alt sm" onclick="document.querySelectorAll('.lc').forEach(x=>x.checked=true)">Todas</button>
-       <button type="button" class="alt sm" onclick="document.querySelectorAll('.lc').forEach(x=>x.checked=false)">Ninguna</button>
-      </div>
-     </div>
+     ${sectionPicker("lessons","Lecciones y repasos",LK.map(key=>[key,key]))}
+     ${sectionPicker("exam2-sections","Secciones del Examen 2",EXAM2_GROUPS.map(([title])=>[
+      title,title.replace(/^Lesson /,"").replace("Practical English — Episode","Practical English").split(" — ")[0]
+     ]))}
      <div class="language-grid" id="language-settings">
       <label class="field">Pregunta en<select id="ql"><option value="es">Español</option><option value="en">Inglés</option></select></label>
       <label class="field">Mi respuesta en<select id="al"><option value="en">Inglés</option><option value="es">Español</option></select></label>
@@ -256,6 +302,7 @@ function setupModeSettings(){
  const panels=tabs.map(tab=>document.getElementById(tab.getAttribute("aria-controls")));
  let selected=null;
  function selectMode(panel,radio){
+  practiceTab=panels.indexOf(panel);
   if(selected&&selected!==radio)selected.checked=false;
   selected=radio;
   tabs.forEach((tab,index)=>{
@@ -272,9 +319,10 @@ function setupModeSettings(){
   radio.parentElement.after(settings);
   const isVerb=Boolean(VERB_MODES[mode]);
   $("#lessons").hidden=mode!=="lesson";
+  $("#exam2-sections").hidden=mode!=="exam2-section";
   $("#language-settings").hidden=isVerb;
-  $("#verb-count-setting").hidden=!isVerb;
-  $("#random-setting").hidden=mode!=="lesson"&&mode!=="free";
+  $("#verb-count-setting").hidden=!isVerb||Boolean(VERB_MODES[mode].verbs);
+  $("#random-setting").hidden=!["lesson","free","exam2-section"].includes(mode);
   $("#msg").hidden=true;
  }
  function selectTab(index){
@@ -295,6 +343,12 @@ function setupModeSettings(){
   tabs[target].focus();
  });
  form.addEventListener("click",event=>{
+  const bulk=event.target.closest("[data-section-selection]");
+  if(bulk){
+   const picker=bulk.closest(".section-picker");
+   picker.querySelectorAll(".lc").forEach(input=>input.checked=bulk.dataset.sectionSelection==="all");
+   return;
+  }
   const radio=event.target;
   if(radio!==selected)return;
   const panel=radio.closest('[role="tabpanel"]');
@@ -305,15 +359,17 @@ function setupModeSettings(){
   const radio=event.target;
   if(radio.name==="mode"&&radio.checked)selectMode(radio.closest('[role="tabpanel"]'),radio);
  });
- selectTab(0);
+ selectTab(practiceTab);
 }
 async function start(){
  const selected=$("#practice input[name=mode]:checked");
- if(!selected||$("#session-settings").hidden)return;
- const mode=selected.value,chosen=[...document.querySelectorAll(".lc:checked")].map(x=>x.value);
- if(mode=="lesson"&&!chosen.length){
+ if(!selected||selected.disabled||$("#session-settings").hidden)return;
+ const mode=selected.value;
+ const picker=mode==="exam2-section"?"#exam2-sections":mode==="lesson"?"#lessons":null;
+ const chosen=picker?[...document.querySelectorAll(picker+" .lc:checked")].map(input=>input.value):[];
+ if(picker&&!chosen.length){
   const message=$("#msg");
-  message.textContent="Marca al menos una lección.";
+  message.textContent=mode==="exam2-section"?"Marca al menos una sección.":"Marca al menos una lección.";
   message.hidden=false;
   return;
  }
@@ -342,6 +398,7 @@ function focusScreen(){
 function session(){
  A.innerHTML=`<section class="box session">
   <div class="cnt" id="cnt"></div>
+  ${S.items[0]?.kind==="exam2"?'<p class="muted" id="exam-lesson"></p>':""}
   ${S.verbMode?`<p class="verb-cue">Di <strong lang="en">${S.verbMode.phrase}</strong> + ${S.verbMode.answerForm}</p>`:""}
   <div id="orb" aria-hidden="true">${waveform}</div>
   <h1 class="state" role="status" id="st">Preparando la práctica</h1>
@@ -392,7 +449,7 @@ function reviewPrompt(it){
  if(it.kind==="verb")return `<p class="go">${esc(it.n)} · Forma base: <span lang="en">${esc(it.base)}</span></p>`;
  return `<p class="go">${esc(it.n)} ${esc(it.es)}</p><p class="en">${esc(it.en)}</p>`;
 }
-const verbVocabulary=new Set(VERBOS.flat().flatMap(verbFormWords));
+const verbVocabulary=new Set(VERBOS.concat(...PAST_TABLES).flat().flatMap(verbFormWords));
 const verbHomophones={
  ate:"eight",
  knew:"new",
@@ -472,7 +529,8 @@ function answers(record=true){
  stopPronunciation();
  if(record)setScreenHistory("#respuestas");
  $("#open-pronunciation").removeAttribute("aria-current");
- const g=Object.keys(D.lessons).map(k=>[k.startsWith("Practical")?k:"Lesson "+k,lessonQuestions(k)]).concat(Object.keys(D.reviews).map(t=>["Review & Check "+t,revI(t)]));
+ const g=Object.keys(D.lessons).map(k=>[k.startsWith("Practical")?k:"Lesson "+k,lessonQuestions(k)])
+  .concat(Object.keys(D.reviews).map(t=>["Review & Check "+t,revI(t)]),EXAM2_GROUPS);
  A.innerHTML=`<section class="page-heading"><h1>Banco de respuestas</h1>
   <p>Usa estas respuestas como ejemplo y adáptalas a tu vida.</p></section>
   <div class="catalog">${g.map(([t,its])=>`<section class="box"><h2>${esc(t)}</h2>`+its.map(it=>`
@@ -881,10 +939,12 @@ function isCurrentPractice(items){
  return S.run&&S.items===items;
 }
 async function run(){
- const items=S.items;
+ const items=S.items,examLesson=$("#exam-lesson");
  while(isCurrentPractice(items)&&S.i<items.length){
   $("#cnt").textContent=`${S.verbMode?"Verbo":"Pregunta"} ${S.i+1} de ${S.items.length}`;
-  const it=items[S.i],r=await runItem(it,items);
+  const it=items[S.i];
+  if(examLesson)examLesson.textContent=it.l;
+  const r=await runItem(it,items);
   if(!isCurrentPractice(items))return;
   if(r==="end")break;
   if(r=="repeat"){S.st.rep++;continue}

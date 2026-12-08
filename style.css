@@ -242,7 +242,7 @@ button:hover, .button:hover { background: var(--control-hover); }
 .setup { max-width: 46rem; margin-inline: auto; }
 .practice-tabs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .45rem;
   margin-bottom: .9rem;
   padding: .25rem;
@@ -251,10 +251,11 @@ button:hover, .button:hover { background: var(--control-hover); }
   background: var(--soft);
 }
 .practice-tabs button { min-width: 0; padding-inline: .45rem; background: transparent; }
+.practice-tabs button:hover { background: var(--tint); }
 .practice-tabs button[aria-selected="true"] {
-  color: var(--navy);
-  border-color: var(--selected);
-  background: var(--surface);
+  color: #fff;
+  border-color: var(--control);
+  background: var(--control);
 }
 .session-settings {
   min-width: 0;
@@ -265,6 +266,8 @@ button:hover, .button:hover { background: var(--control-hover); }
   background: var(--review);
 }
 .session-settings .lesson-settings { margin: 0 0 1rem; }
+.section-picker { min-width: 0; padding: 0; border: 0; }
+.section-picker legend { margin-bottom: .6rem; padding: 0; font-weight: 700; }
 .box {
   min-width: 0;
   padding: clamp(1.1rem, 3vw, 1.65rem);
@@ -274,6 +277,8 @@ button:hover, .button:hover { background: var(--control-hover); }
   box-shadow: var(--shadow);
 }
 .modes { display: grid; gap: .55rem; }
+.exam2-modes h3 { margin: 0 0 .15rem; }
+.exam2-modes h3:not(:first-child) { margin-top: .75rem; }
 .mode {
   display: flex;
   align-items: center;
@@ -283,7 +288,8 @@ button:hover, .button:hover { background: var(--control-hover); }
   border-radius: .65rem;
   cursor: pointer;
 }
-.mode:hover, .mode:has(input:checked) { border-color: var(--selected); background: var(--soft); }
+.mode:not(:has(input:disabled)):hover, .mode:has(input:checked) { border-color: var(--selected); background: var(--soft); }
+.mode:has(input:disabled) { cursor: default; color: var(--muted); }
 .mode input, .chips input, .options input { margin: 0; width: 1rem; height: 1rem; flex: none; }
 .mode strong, .mode small { display: block; }
 .mode small { color: var(--muted); font-size: .84rem; }
@@ -483,7 +489,7 @@ button:hover, .button:hover { background: var(--control-hover); }
   .hero-art { display: none; }
   #practice { margin-top: .75rem; }
   .catalog { gap: .75rem; }
-  .practice-tabs button { font-size: .86rem; }
+  .practice-tabs button { padding-inline: .25rem; font-size: .86rem; line-height: 1.2; }
   .box { padding: 1rem; }
   .field select { min-height: 2.75rem; font-size: 1rem; }
   .mode { min-height: 3.2rem; }

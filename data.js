@@ -256,6 +256,65 @@ const D={
 
 },
 
+"exam2":{
+ "Lesson 7-A — Selfies":[
+  ["¿Dónde naciste?", "Where were you born?", "Nací en Ensenada.", "I was born in Ensenada."],
+  ["¿Estuviste en casa anoche?", "Were you at home last night?", "Sí, estuve en casa anoche.", "Yes, I was at home last night."],
+  ["¿Estabas cansado ayer por la mañana?", "Were you tired yesterday morning?", "Sí, estaba un poco cansado.", "Yes, I was a little tired."],
+  ["¿Estuviste en una fiesta el fin de semana pasado?", "Last weekend, were you at a party?", "No, no fui a una fiesta. Estuve en casa.", "No, I wasn’t. I was at home."],
+  ["¿Cuántos años cumpliste en tu último cumpleaños?", "How old were you on your last birthday?", "Cumplí dieciocho años en mi último cumpleaños.", "I turned eighteen on my last birthday."]
+ ],
+ "Lesson 7-B — Wrong name, wrong place":[
+  ["¿Qué viste en la televisión anoche?", "What did you watch on TV last night?", "Vi una comedia en la televisión anoche.", "I watched a comedy on TV last night."],
+  ["¿Preparaste la cena anoche?", "Did you cook dinner last night?", "Sí. Preparé pasta.", "Yes, I did. I made pasta."],
+  ["¿Qué comiste hoy?", "What did you have for lunch today?", "Comí pollo con arroz.", "I had chicken and rice for lunch."],
+  ["¿A qué hora fuiste a trabajar ayer?", "What time did you go to work yesterday?", "Fui a trabajar a las ocho ayer.", "I went to work at eight yesterday."],
+  ["¿Jugaste algún videojuego en tu teléfono anoche?", "Did you play a video game on your phone last night?", "No. Vi una película.", "No, I didn’t. I watched a movie instead."]
+ ],
+ "Lesson 7-C — Happy New Year?":[
+  ["¿Saliste por la noche el fin de semana pasado?", "Did you go out last weekend night?", "Sí, salí el sábado por la noche.", "Yes, I went out on Saturday night."],
+  ["¿Con quién fuiste?", "Who did you go with?", "Fui con dos amigos.", "I went with two friends."],
+  ["¿Te la pasaste bien?", "Did you have a good time?", "Sí, me la pasé muy bien.", "Yes, I had a great time."],
+  ["¿Qué desayunaste esta mañana?", "What did you have for breakfast this morning?", "Desayuné huevos y pan tostado.", "I had eggs and toast for breakfast."],
+  ["¿A qué hora despertaste esta mañana?", "What time did you wake up this morning?", "Desperté a las siete esta mañana.", "I woke up at seven this morning."]
+ ],
+ "Practical English — Episode 4":[
+  ["Disculpe, ¿puede decirme cómo llegar a La Bufadora?", "Excuse me, can you tell me the way to La Bufadora?", "Claro. Siga los letreros hacia La Bufadora.", "Of course. Follow the signs to La Bufadora."],
+  ["¿Sigo derecho o giro a la izquierda o a la derecha?", "Do I go straight ahead, or turn left or right?", "Siga derecho y luego gire a la izquierda en la esquina.", "Go straight ahead, then turn left at the corner."],
+  ["¿Hay una gasolinera cerca de aquí?", "Is there a gas station near here?", "Sí, hay una a dos cuadras.", "Yes, there’s one two blocks away."],
+  ["¿Puede decirme cómo llegar al museo El Riviera?", "Can you tell me the way to El Riviera museum?", "Claro. Siga derecho y busque el museo a su derecha.", "Sure. Go straight ahead and look for the museum on your right."],
+  ["¿Puede repetirlo, por favor?", "Can you say that again, please?", "Claro. Siga derecho y gire a la derecha en la esquina.", "Of course. Go straight ahead and turn right at the corner."]
+ ],
+ "Lesson 8-A — A murder mystery":[
+  ["¿Qué hiciste después de cenar?", "What did you do after dinner?", "Lavé los platos y leí un libro.", "I washed the dishes and read a book."],
+  ["¿Te acostaste temprano?", "Did you go to bed early?", "Sí, me acosté a las nueve.", "Yes, I went to bed at nine."],
+  ["¿Escuchaste algo cuando estabas en tu habitación?", "Did you hear anything when you were in your room?", "Sí, escuché un ruido afuera.", "Yes, I heard a noise outside."],
+  ["¿Desayunaste después de levantarte?", "Did you have breakfast after you got up?", "Sí, desayuné justo después de levantarme.", "Yes, I had breakfast right after I got up."],
+  ["¿Dónde estabas a las 10 de esta mañana?", "Where were you at 10 this morning?", "Estaba en la escuela a las diez de esta mañana.", "I was at school at ten this morning."]
+ ],
+ "Lesson 8-B — A house with a history":[
+  ["¿Hay un garaje en tu casa?", "In your house, is there a garage?", "Sí, hay un garaje pequeño.", "Yes, there’s a small garage."],
+  ["¿Hay un lavavajillas en tu sala?", "Is there a dishwasher in your living room?", "No. El lavavajillas está en la cocina.", "No, there isn’t. The dishwasher is in the kitchen."],
+  ["¿Hay muchos vecinos con hijos?", "Are there lots of neighbors with children?", "Sí, hay varias familias con hijos en mi colonia.", "Yes, there are several families with children in my neighborhood."],
+  ["¿Cuántos baños hay en tu casa?", "How many bathrooms are there in your house?", "Hay dos baños en mi casa.", "There are two bathrooms in my house."],
+  ["Describe tu habitación. ¿Qué hay en ella?", "Describe your bedroom. What is there?", "Hay una cama, un escritorio y un librero pequeño.", "There’s a bed, a desk, and a small bookshelf."]
+ ],
+ "Lesson 8-C — Haunted rooms":[
+  ["¿El resplandor era una película de terror o una comedia?", "The Shining, was that a horror or a comedy?", "Era una película de terror.", "It was a horror movie."],
+  ["¿Había fantasmas en El resplandor?", "In The Shining, were there any ghosts?", "Sí, había fantasmas en el hotel.", "Yes, there were ghosts in the hotel."],
+  ["¿El personaje principal estaba loco?", "Was the main character crazy?", "Sí, empezó a perder la razón.", "Yes, he started to lose his mind."],
+  ["¿Estabas asustado?", "Were you scared?", "Sí, estaba un poco asustado.", "Yes, I was a little scared."],
+  ["¿Con quién estabas cuando viste El resplandor?", "Who were you with when you watched The Shining?", "Estaba con mis amigos cuando la vi.", "I was with my friends when I watched it."]
+ ],
+ "Review & Check 7 & 8":[
+  ["Di tres cosas sobre una persona famosa que haya fallecido.", "Say three things about a famous dead person.", "Frida Kahlo fue una pintora mexicana. Pintó muchos autorretratos. Vivió en Coyoacán.", "Frida Kahlo was a Mexican painter. She painted many self-portraits. She lived in Coyoacán."],
+  ["Di cinco cosas que hiciste la semana pasada.", "Say five things you did last week.", "Estudié inglés, jugué fútbol, preparé la cena, visité a un amigo y vi una película.", "I studied English, played soccer, cooked dinner, visited a friend, and watched a movie."],
+  ["Di cuándo y dónde naciste.", "Say when and where you were born.", "Nací en Ensenada en mayo.", "I was born in Ensenada in May."],
+  ["Haz dos preguntas utilizando was o were.", "Ask 2 questions with was or were.", "¿La película fue interesante? ¿Estuviste en casa anoche?", "Was the movie interesting? Were you at home last night?"],
+  ["Haz dos preguntas utilizando did.", "Ask 2 questions with did.", "¿Preparaste la cena anoche? ¿Qué hiciste después de la escuela?", "Did you cook dinner last night? What did you do after school?"]
+ ]
+},
+
 "reviews":{
 
  "1&2":[220,[
