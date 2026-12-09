@@ -293,7 +293,21 @@ button:hover, .button:hover { background: var(--control-hover); }
   transform: translateY(-.12rem) rotate(45deg);
 }
 .section-group[open] summary::after { transform: translateY(.12rem) rotate(225deg); }
-.section-group .chips { margin: 0; padding: .25rem .65rem .65rem; }
+.section-group-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: .45rem;
+  padding: .25rem .65rem .65rem;
+}
+.section-group-options .chips { flex: 1 1 12rem; min-width: 0; margin: 0; }
+.section-select-all {
+  margin-left: auto;
+  border-color: var(--control-line);
+  background: var(--soft);
+  color: var(--blue);
+  white-space: nowrap;
+}
 .box {
   min-width: 0;
   padding: clamp(1.1rem, 3vw, 1.65rem);

@@ -119,7 +119,10 @@ function sectionPicker(id,title,sections){
   <div class="section-groups">${[...groups].map(([group,options],groupIndex)=>`
    <details class="section-group">
     <summary><span>${group}</span><span class="section-count">${groupIndex?0:1} ${ui("de","of")} ${options.length}</span></summary>
-    <div class="chips">${options.map(([value,label],index)=>`<label><input type="checkbox" class="lc" value="${esc(value).replace(/"/g,"&quot;")}" ${groupIndex||index?"":"checked"}>${esc(label)}</label>`).join("")}</div>
+    <div class="section-group-options">
+     <div class="chips">${options.map(([value,label],index)=>`<label><input type="checkbox" class="lc" value="${esc(value).replace(/"/g,"&quot;")}" ${groupIndex||index?"":"checked"}>${esc(label)}</label>`).join("")}</div>
+     <button type="button" class="alt sm section-select-all" data-section-selection="group">${sectionSelectionLabel(!groupIndex&&options.length===1)}</button>
+    </div>
    </details>`).join("")}</div>
   <div class="row">
    <button type="button" class="alt sm" data-section-selection="all">${ui("Todas","Select all")}</button>
@@ -347,10 +350,14 @@ function practiceSettings(){
   <button class="primary-action" type="submit">${ui("Empezar práctica","Start practice")}</button>
  </section>`;
 }
+function sectionSelectionLabel(allSelected){
+ return allSelected?ui("Desmarcar todo","Clear all"):ui("Seleccionar todo","Select all");
+}
 function updateSectionCount(group){
  const selected=group.querySelectorAll(".lc:checked").length;
  const total=group.querySelectorAll(".lc").length;
  group.querySelector(".section-count").textContent=`${selected} ${ui("de","of")} ${total}`;
+ group.querySelector(".section-select-all").textContent=sectionSelectionLabel(selected===total);
 }
 function setupModeSettings(){
  const form=$("#practice"),settings=$("#session-settings");
@@ -400,9 +407,18 @@ function setupModeSettings(){
  form.addEventListener("click",event=>{
   const bulk=event.target.closest("[data-section-selection]");
   if(bulk){
-   const picker=bulk.closest(".section-picker");
-   picker.querySelectorAll(".lc").forEach(input=>input.checked=bulk.dataset.sectionSelection==="all");
-   picker.querySelectorAll(".section-group").forEach(updateSectionCount);
+   const action=bulk.dataset.sectionSelection;
+   if(action==="group"){
+    const group=bulk.closest(".section-group");
+    const inputs=[...group.querySelectorAll(".lc")];
+    const checked=!inputs.every(input=>input.checked);
+    inputs.forEach(input=>input.checked=checked);
+    updateSectionCount(group);
+   }else{
+    const picker=bulk.closest(".section-picker");
+    picker.querySelectorAll(".lc").forEach(input=>input.checked=action==="all");
+    picker.querySelectorAll(".section-group").forEach(updateSectionCount);
+   }
    return;
   }
   const radio=event.target;
