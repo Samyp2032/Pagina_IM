@@ -13,6 +13,7 @@ const PRE={es:"Parte dos: Review and Check.",en:"Part two: Review and Check."};
 const SIL=2500,VERB_SILENCE=1500,MAX=120,MINX=15;
 const PLAYBACK_SPEEDS=[0.25,0.5,0.75,1,1.25,1.5,1.75,2];
 const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;
+const IS_SAFARI=/^Apple/.test(navigator.vendor)&&/Safari\//.test(navigator.userAgent);
 const VERB_MODES={
  past:{title:["Pasado simple","Simple past"],form:1,instruction:["Di el verbo en pasado simple.","Say the verb in the simple past."],phrase:"Yesterday I",answerForm:["el verbo en pasado","the past tense"]},
  participle:{title:["Participio pasado","Past participle"],form:2,instruction:["Di el participio pasado.","Say the past participle."],phrase:"I have",answerForm:["el participio pasado","the past participle"]},
@@ -471,6 +472,10 @@ function focusScreen(){
 function session(){
  $("#ui-language").disabled=true;
  A.innerHTML=`<section class="box session">
+  <div class="session-toolbar">
+   <button type="button" class="alt sm" id="session-reveal" data-action="reveal" onclick="ab(this.dataset.action)" disabled>${revealLabel()}</button>
+   <button type="button" class="alt session-close" onclick="ab('end')" aria-label="${ui("Terminar sesión","End session")}" title="${ui("Terminar sesión","End session")}">×</button>
+  </div>
   <div class="cnt" id="cnt"></div>
   ${S.items[0]?.kind==="exam2"?'<p class="muted" id="exam-lesson"></p>':""}
   ${S.verbMode?`<p class="verb-cue">${ui("Di","Say")} <strong lang="en">${S.verbMode.phrase}</strong> + ${ui(...S.verbMode.answerForm)}</p>`:""}
@@ -479,14 +484,15 @@ function session(){
   <div class="timer" id="timer">00:00</div>
   <p class="notice warn" id="warn" role="alert"></p>
   <div class="review" id="rv" hidden></div>
+  ${SRC?`<button type="button" id="start-mic" class="primary-action" hidden>${ui("Activar micrófono","Activate microphone")}</button>`:""}
   <button type="button" id="finish-answer" class="primary-action" onclick="ab('finish')" hidden>${ui("Terminé de responder","Done answering")}</button>
   <div class="row session-nav">
    <button class="alt" onclick="ab('prev')">${ui("Anterior","Previous")}</button>
    <button class="alt" onclick="ab('repeat')">${ui("Repetir","Repeat")}</button>
-   <button id="session-next" data-action="reveal" onclick="ab(this.dataset.action)" disabled>${revealLabel()}</button>
+   <button type="button" id="session-skip" class="alt" onclick="ab('next')" disabled>${ui("Saltar","Skip")}</button>
+   <button type="button" id="session-next" data-action="finish" onclick="ab(this.dataset.action)" hidden></button>
   </div>
   <div class="session-tools">
-   <button id="session-skip" class="quiet" onclick="ab('next')" hidden>${ui("Saltar","Skip")}</button>
    <button class="quiet session-end" onclick="ab('end')">${ui("Terminar sesión","End session")}</button>
   </div>
  </section>`;
@@ -495,29 +501,37 @@ function session(){
 const ab=c=>{if(S.abort)S.abort(c)};
 function revealLabel(){return S.qlang==="es"?ui("Ver pregunta","Show question"):ui("Ver respuesta","Show answer")}
 function modelHeading(qlang){return qlang==="es"?ui("Pregunta en inglés","Question in English"):ui("Respuesta modelo","Sample answer")}
-function sessionAction(label,action){
- const next=$("#session-next");
- if(!next)return;
- next.textContent=label;
- next.dataset.action=action;
- next.disabled=false;
+function sessionAction(selector,label,action){
+ const button=$(selector);
+ if(!button)return;
+ button.textContent=label;
+ button.dataset.action=action;
+ button.disabled=false;
 }
-const LBL={speaking:()=>ui("Escucha la pregunta","Listen to the question"),listening:()=>ui("Responde en voz alta","Answer out loud"),hearing:()=>ui("Escuchando tu respuesta","Listening to your answer"),preparing:()=>ui("Preparando la escucha","Getting ready to listen"),processing:()=>ui("Procesando respuesta","Processing your answer"),manual:()=>ui("Micrófono no disponible","Microphone unavailable"),review:()=>ui("Repaso","Review"),waiting:()=>ui("En espera","Waiting")};
+const LBL={network:()=>ui("Sin conexión con el reconocimiento","Speech recognition disconnected"),activate:()=>ui("Micrófono listo para activar","Ready to activate the microphone"),speaking:()=>ui("Escucha la pregunta","Listen to the question"),listening:()=>ui("Responde en voz alta","Answer out loud"),hearing:()=>ui("Escuchando tu respuesta","Listening to your answer"),preparing:()=>ui("Preparando la escucha","Getting ready to listen"),processing:()=>ui("Procesando respuesta","Processing your answer"),manual:()=>ui("Micrófono no disponible","Microphone unavailable"),review:()=>ui("Repaso","Review"),waiting:()=>ui("En espera","Waiting")};
 function setState(n){
  const o=$("#orb"),s=$("#st");if(!o)return;
  o.className="o-"+n;
  s.textContent=S.verbMode&&n==="speaking"?ui("Escucha el verbo","Listen to the verb"):LBL[n]();
+ const startButton=$("#start-mic");
+ if(startButton)startButton.hidden=n!=="activate"&&n!=="network";
  const finishButton=$("#finish-answer");
  finishButton.hidden=n!=="listening"&&n!=="hearing"&&n!=="processing";
  finishButton.disabled=n==="processing";
- if(n==="processing")$("#session-next").disabled=true;
+ const revealButton=$("#session-reveal"),skipButton=$("#session-skip"),nextButton=$("#session-next");
+ if(n==="processing")revealButton.disabled=true;
  if(n==="speaking"){
-  $("#session-skip").hidden=false;
-  sessionAction(revealLabel(),"reveal");
+  revealButton.hidden=false;
+  skipButton.hidden=false;
+  skipButton.disabled=false;
+  nextButton.hidden=true;
+  sessionAction("#session-reveal",revealLabel(),"reveal");
  }
  if(n==="review"){
-  $("#session-skip").hidden=true;
-  sessionAction(S.i+1===S.items.length?ui("Ver resumen","See summary"):ui("Siguiente","Next"),"finish");
+  revealButton.hidden=true;
+  skipButton.hidden=true;
+  nextButton.hidden=false;
+  sessionAction("#session-next",S.i+1===S.items.length?ui("Ver resumen","See summary"):ui("Siguiente","Next"),"finish");
  }
 }
 const warn=t=>{const w=$("#warn");if(w)w.textContent=t};
@@ -738,7 +752,9 @@ async function speak(text,lang,file){
  return sysSpeak(text,lang)}
 const micErrors={
  "not-allowed":()=>ui("Permite el micrófono en la configuración de este sitio para la próxima práctica.","Allow microphone access in this site’s settings before your next session."),
- "service-not-allowed":()=>ui("El navegador bloqueó el reconocimiento de voz.","The browser blocked speech recognition."),
+ "service-not-allowed":()=>IS_SAFARI
+  ?ui("Safari bloqueó el reconocimiento. Revisa que Siri esté activado y que este sitio tenga permiso para usar el micrófono.","Safari blocked speech recognition. Check that Siri is enabled and this site has microphone permission.")
+  :ui("El navegador bloqueó el reconocimiento de voz.","The browser blocked speech recognition."),
  "network":()=>ui("No se pudo conectar con el reconocimiento de voz.","Could not connect to speech recognition."),
  "audio-capture":()=>ui("No se encontró un micrófono disponible.","No microphone was found."),
  "language-not-supported":()=>ui("El navegador no puede reconocer el idioma seleccionado.","The browser cannot recognize the selected language.")
@@ -843,6 +859,8 @@ async function beginPractice(ready){
 function listen(ns=20,singleWord=false){return new Promise(res=>{
  const t0=Date.now(),track=S.micTrack,timer=$("#timer"),voiceMeter=S.voiceMeter;
  const silence=singleWord?VERB_SILENCE:SIL;
+ const startButton=$("#start-mic");
+ let waitingForTap=false,attemptAt=t0;
  if(timer&&timer.textContent!=="00:00")timer.textContent="00:00";
  let displayedSeconds=0;
  let alternatives=[],voiceActive=false,voiceMeasured=false,finishing=false,finalTimer,noVoiceNotice=false;
@@ -851,7 +869,7 @@ function listen(ns=20,singleWord=false){return new Promise(res=>{
  const txt=()=>(base+cur).trim();
  const stopRecognition=()=>{
   if(!rec)return;
-  rec.onaudiostart=rec.onspeechstart=rec.onspeechend=null;
+  rec.onstart=rec.onaudiostart=rec.onspeechstart=rec.onspeechend=null;
   rec.onresult=rec.onnomatch=rec.onend=rec.onerror=null;
   try{rec.abort()}catch(e){}
   if(track)track.enabled=false;
@@ -863,6 +881,7 @@ function listen(ns=20,singleWord=false){return new Promise(res=>{
   clearTimeout(finalTimer);
   S.abort=null;
   stopRecognition();
+  if(startButton)startButton.onclick=null;
   res(result);
  };
  const done=()=>{
@@ -885,13 +904,25 @@ function listen(ns=20,singleWord=false){return new Promise(res=>{
   finalTimer=setTimeout(done,1200);
   try{rec.stop()}catch(e){done()}
  }
- function waitForManualFinish(message){
+ function waitForSafariTap(message=""){
+  waitingForTap=true;
+  readyAt=vs=last=displayedSeconds=0;
+  retrying=noVoiceNotice=false;
+  timer.textContent="00:00";
+  setState("activate");
+  warn(message);
+ }
+ function waitForManualFinish(message,canRetry=false){
   manual=true;
   stopRecognition();
   if(!readyAt)readyAt=Date.now();
-  setState("manual");
+  setState(canRetry?"network":"manual");
+  if(canRetry&&startButton){
+   startButton.textContent=ui("Reintentar reconocimiento","Retry recognition");
+   startButton.onclick=()=>end({cmd:"retry-listening"});
+  }
   const label=revealLabel();
-  sessionAction(label,"finish");
+  sessionAction("#session-reveal",label,"finish");
   warn(`${message} ${ui(`Responde en voz alta y pulsa «${label}» para continuar.`,`Answer aloud and select “${label}” to continue.`)}`);
  }
  S.abort=action=>action==="finish"?finishAnswer():end({cmd:action});
@@ -904,11 +935,11 @@ function listen(ns=20,singleWord=false){return new Promise(res=>{
     timer.textContent=fmt(seconds);
    }
   }
-  if(finishing)return;
-  if(now-t0>MAX*1000)return finishAnswer();
+  if(finishing||waitingForTap)return;
+  if(now-attemptAt>MAX*1000)return finishAnswer();
   if(manual)return;
   if(!readyAt){
-   if(now-t0>ns*1000)waitForManualFinish(ui("El reconocimiento de voz no se inició.","Speech recognition did not start."));
+   if(now-attemptAt>ns*1000)waitForManualFinish(ui("El reconocimiento de voz no se inició.","Speech recognition did not start."));
    return;
   }
   const hasSound=voiceMeter?.();
@@ -937,6 +968,7 @@ function listen(ns=20,singleWord=false){return new Promise(res=>{
   if(!vs)setState("listening");
   if(retrying)warn(ui(`No se entendió la palabra. Dila otra vez o prueba «${verbRetryExample()}».`,`The word wasn’t recognized. Say it again or try “${verbRetryExample()}”.`));
  };
+ if(IS_SAFARI)rec.onstart=()=>{if(!readyAt)rec.onaudiostart()};
  rec.onspeechstart=()=>{voiceActive=true};
  rec.onspeechend=()=>{
   voiceActive=false;
@@ -962,6 +994,12 @@ function listen(ns=20,singleWord=false){return new Promise(res=>{
   if(singleWord&&event.error==="no-speech")retrying=true;
   const message=micErrors[event.error]?.();
   if(!message)return;
+  if(event.error==="network"){
+   if(finishing&&txt())return done();
+   finishing=false;
+   clearTimeout(finalTimer);
+   return waitForManualFinish(message,!IS_SAFARI);
+  }
   S.micError=message;
   if(finishing)return done();
   waitForManualFinish(message);
@@ -979,7 +1017,7 @@ function listen(ns=20,singleWord=false){return new Promise(res=>{
     return;
    }
    // En navegadores antiguos, evita reiniciar el micrófono si eso pediría otro permiso.
-   if(S.legacyMicUsed){
+   if(S.legacyMicUsed&&!IS_SAFARI){
     let permission;
     try{permission=await navigator.permissions?.query({name:"microphone"})}catch(e){}
     if(over||manual||finishing)return;
@@ -1000,11 +1038,26 @@ function listen(ns=20,singleWord=false){return new Promise(res=>{
   if(over||manual)return;
   voiceActive=false;
   if(finishing)return done();
+  if(IS_SAFARI){
+   if(txt())return done();
+   return waitForSafariTap(ui("No se captó tu respuesta. Toca el botón para intentar otra vez.","No answer was captured. Tap the button to try again."));
+  }
   if(retrying&&!vs)setState("preparing");
   if(cur)base+=cur+" ";
   cur="";
   startRecognition();
  };
+ if(IS_SAFARI&&startButton){
+  startButton.onclick=()=>{
+   if(!waitingForTap||over||manual)return;
+   waitingForTap=false;
+   attemptAt=Date.now();
+   setState("preparing");
+   warn("");
+   startRecognition();
+  };
+  return waitForSafariTap();
+ }
  startRecognition();
 })}
 
@@ -1051,7 +1104,14 @@ async function answerPrompt(parts,items,isVerb=false,file){
  }
  const action=await waitAfterPrompt();
  if(!isCurrentPractice(items))return;
- return action?{cmd:action}:listen(20,isVerb);
+ if(action)return {cmd:action};
+ let result=await listen(20,isVerb);
+ while(result.cmd==="retry-listening"&&isCurrentPractice(items)){
+  warn("");
+  sessionAction("#session-reveal",revealLabel(),"reveal");
+  result=await listen(20,isVerb);
+ }
+ return result;
 }
 async function runItem(it,items){
  const timer=$("#timer");

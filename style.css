@@ -369,6 +369,39 @@ button:hover, .button:hover { background: var(--control-hover); }
 .notice:empty { display: none; }
 
 .session { max-width: 40rem; margin-inline: auto; text-align: center; }
+.session-toolbar { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .7rem; }
+#session-reveal {
+  background: var(--page);
+  color: var(--muted);
+}
+#session-reveal:hover:not(:disabled) { background: var(--surface); }
+.session-close {
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 2.75rem;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #3c414a;
+  color: #f3f6fa;
+  font-size: 0;
+}
+.session-close:hover { background: #4b515b; }
+.session-close::before, .session-close::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.25rem;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.session-close::before { transform: translate(-50%, -50%) rotate(45deg); }
+.session-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
 .cnt { color: var(--blue); font-size: .95rem; font-weight: 700; }
 .verb-cue {
   max-width: 32rem;
@@ -395,12 +428,12 @@ button:hover, .button:hover { background: var(--control-hover); }
 #orb.o-speaking { color: #9cd9ff; background: #254c72; }
 .state { font-size: clamp(1.4rem, 4vw, 1.9rem); }
 .timer { margin-top: .4rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-#finish-answer { margin-top: 1rem; min-height: 3rem; font-weight: 750; }
+#start-mic, #finish-answer { margin-top: 1rem; min-height: 3rem; font-weight: 750; }
 #finish-answer:disabled { cursor: default; opacity: .65; }
-.session-nav { margin-block: 1.3rem .65rem; }
-.session-nav button { flex: 1 1 auto; }
+.session-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block: 1.3rem .65rem; }
+.session-nav button { min-width: 0; }
 .session-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; margin-top: .55rem; }
-#session-next:disabled { opacity: .55; cursor: default; }
+#session-reveal:disabled, #session-skip:disabled { opacity: .55; cursor: default; }
 .review {
   margin-top: 1rem;
   padding: 1rem;
@@ -506,8 +539,8 @@ button:hover, .button:hover { background: var(--control-hover); }
   .field select { min-height: 2.75rem; font-size: 1rem; }
   .mode { min-height: 3.2rem; }
 
-  .session-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
-  .session-nav button { min-width: 0; padding-inline: .3rem; font-size: .88rem; }
+  .session-nav { gap: .4rem; }
+  .session-nav button { padding-inline: .3rem; font-size: .88rem; }
   #orb { width: 6rem; height: 6rem; margin-block: 1rem; }
   #orb .wave { height: 2.4rem; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
