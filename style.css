@@ -444,6 +444,8 @@ button:hover, .button:hover { background: var(--control-hover); }
 }
 .muted, .en { color: var(--muted); font-size: .9rem; }
 .go { font-weight: 700; }
+.review-question-header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .55rem; }
+.review-question-header > div { flex: 1 1 13rem; min-width: 0; }
 .comparison { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; margin-block: .75rem; }
 .comparison div { min-width: 0; border-radius: .6rem; padding: .75rem; background: var(--tint); overflow-wrap: anywhere; }
 .comparison dt { font-size: .85rem; font-weight: 700; color: var(--blue); margin-bottom: .2rem; }

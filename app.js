@@ -579,6 +579,13 @@ function showRv(e){
  if(!review)return;
  const isVerb=e.it.kind==="verb";
  const words=isVerb?verbFormWords(e.model):[];
+ const questionFile=!isVerb&&S.qlang==="es"?(globalThis.ENGLISH_AUDIO||MAN)?.["en|"+e.it.en]:null;
+ const prompt=reviewPrompt(e.it,S.qlang);
+ const reviewHeading=questionFile?`<div class="review-question-header">
+  <div>${prompt}</div>
+  <button type="button" class="alt sm" data-listen-question>${ui("Escuchar pregunta","Listen to question")}</button>
+  <audio preload="none" src="${esc(questionFile)}"></audio>
+ </div>`:prompt;
  const modelAnswer=isVerb?`<dd class="review-model"><span lang="en">${esc(words.join(" / "))}</span>
   <span class="review-model-actions">${words.map((word,i)=>
    `<button type="button" class="alt" data-model="${i}" aria-label="${ui("Escuchar","Listen to")} ${esc(word)}">${ui("Escuchar","Listen")}${words.length>1?` <span lang="en">${esc(word)}</span>`:""}</button>`
@@ -587,26 +594,30 @@ function showRv(e){
  $("#orb").hidden=true;
  $("#timer").hidden=true;
  review.innerHTML=`
-  ${reviewPrompt(e.it,S.qlang)}
+  ${reviewHeading}
   <dl class="comparison"><div><dt>${ui("Tu respuesta","Your answer")}</dt><dd>${esc(reviewAnswer(e,S.qlang))}</dd></div>
    <div><dt>${modelHeading(S.qlang)}</dt>${modelAnswer}</div></dl>
   ${e.recognitionNote?`<p class="muted">${esc(e.recognitionNote)}</p>`:""}
   <p class="muted">${S.verbMode?ui("Tiempo para responder","Time to answer"):ui("Duración","Duration")}: ${e.secs.toFixed(1)} s</p>`;
  review.hidden=false;
  const audio=review.querySelector("audio");
- if(audio){
-  review.querySelector(".review-model-actions").addEventListener("click",async event=>{
-   const button=event.target.closest("button[data-model]");
-   if(!button)return;
-   warn("");
-   const file=verbAudioPath(words[Number(button.dataset.model)],true);
-   if(audio.getAttribute("src")!==file)audio.src=file;
-   audio.currentTime=0;
-   audio.playbackRate=S.speed;
-   try{await audio.play()}
-   catch(error){if(audio.isConnected&&!review.hidden)warn(ui("No se pudo reproducir la respuesta modelo.","Could not play the sample answer."))}
-  });
+ async function playReviewAudio(file,errorMessage){
+  warn("");
+  if(audio.getAttribute("src")!==file)audio.src=file;
+  audio.currentTime=0;
+  audio.playbackRate=S.speed;
+  try{await audio.play()}
+  catch(error){if(error.name!=="AbortError"&&audio.isConnected&&!review.hidden)warn(errorMessage)}
  }
+ review.querySelector("[data-listen-question]")?.addEventListener("click",()=>{
+  playReviewAudio(questionFile,ui("No se pudo reproducir la pregunta.","Could not play the question."));
+ });
+ review.querySelector(".review-model-actions")?.addEventListener("click",event=>{
+  const button=event.target.closest("button[data-model]");
+  if(!button)return;
+  const file=verbAudioPath(words[Number(button.dataset.model)],true);
+  playReviewAudio(file,ui("No se pudo reproducir la respuesta modelo.","Could not play the sample answer."));
+ });
  return audio;
 }
 function hideRv(){const r=$("#rv");if(r)r.hidden=true;const o=$("#orb"),t=$("#timer");if(o){o.hidden=false;t.hidden=false}}
