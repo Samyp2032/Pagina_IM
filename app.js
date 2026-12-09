@@ -1,4 +1,8 @@
 const $=s=>document.querySelector(s),A=$("#app");
+const languageKey="simulador-oral:language";
+let uiLanguage="es";
+try{if(localStorage.getItem(languageKey)==="en")uiLanguage="en"}catch(e){}
+const ui=(es,en)=>uiLanguage==="en"?en:es;
 const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -7,22 +11,24 @@ const EXP={es:"Amplía tu respuesta con detalles.",en:"Please expand your answer
 const SHORT={es:"Tu respuesta fue muy corta. Intenta ampliarla.",en:"Your answer was too short. Try to expand it."};
 const PRE={es:"Parte dos: Review and Check.",en:"Part two: Review and Check."};
 const SIL=2500,VERB_SILENCE=1500,MAX=120,MINX=15;
+const PLAYBACK_SPEEDS=[0.25,0.5,0.75,1,1.25,1.5,1.75,2];
 const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;
 const VERB_MODES={
- past:{title:"Pasado simple",form:1,instruction:"Di el verbo en pasado simple.",phrase:"Yesterday I",answerForm:"el verbo en pasado"},
- participle:{title:"Participio pasado",form:2,instruction:"Di el participio pasado.",phrase:"I have",answerForm:"el participio pasado"},
- present:{title:"Presente con he, she, it",form:3,instruction:"Di la forma de tercera persona.",phrase:"She",answerForm:"el verbo en presente"},
- ing:{title:"Presente continuo",form:4,instruction:"Di la forma terminada en -ing.",phrase:"I am",answerForm:"el verbo en -ing"}
+ past:{title:["Pasado simple","Simple past"],form:1,instruction:["Di el verbo en pasado simple.","Say the verb in the simple past."],phrase:"Yesterday I",answerForm:["el verbo en pasado","the past tense"]},
+ participle:{title:["Participio pasado","Past participle"],form:2,instruction:["Di el participio pasado.","Say the past participle."],phrase:"I have",answerForm:["el participio pasado","the past participle"]},
+ present:{title:["Presente con he, she, it","Present with he, she, it"],form:3,instruction:["Di la forma de tercera persona.","Say the third-person form."],phrase:"She",answerForm:["el verbo en presente","the present tense"]},
+ ing:{title:["Presente continuo","Present continuous"],form:4,instruction:["Di la forma terminada en -ing.","Say the form ending in -ing."],phrase:"I am",answerForm:["el verbo en -ing","the -ing form"]}
 };
 const EXAM2_VERB_MODES=PAST_TABLES.map((verbs,index)=>{
  const mode="past-table-"+(index+1);
- const title="De "+verbs[0][0]+" a "+verbs.at(-1)[0];
+ const first=verbs[0][0],last=verbs.at(-1)[0];
+ const title=[`De ${first} a ${last}`,`From ${first} to ${last}`];
  VERB_MODES[mode]={...VERB_MODES.past,title,verbs};
  return mode;
 });
-VERB_MODES["past-table-all"]={...VERB_MODES.past,title:"Todos los verbos",verbs:PAST_TABLES.flat()};
+VERB_MODES["past-table-all"]={...VERB_MODES.past,title:["Todos los verbos","All verbs"],verbs:PAST_TABLES.flat()};
 EXAM2_VERB_MODES.push("past-table-all");
-const S={voiceContext:null,voiceMeter:null,screenLock:null,micTrack:null,micError:"",legacyMicUsed:false,verbMode:null,speed:1,qlang:"es",alang:"en",showEach:true,items:[],i:0,log:new Map(),st:null,abort:null,run:false};
+const S={voiceContext:null,voiceMeter:null,screenLock:null,micTrack:null,micError:"",legacyMicUsed:false,verbMode:null,speed:1,qlang:"es",items:[],i:0,log:new Map(),st:null,abort:null,run:false};
 const fmt=s=>String(s/60|0).padStart(2,"0")+":"+String(s%60|0).padStart(2,"0");
 const mk=(n,l,es,en,kind="q",ord=0)=>({n,l,es,en,kind,ord});
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -49,9 +55,8 @@ function build(mode,chosen,rnd,verbCount=20){
   const shuffled=shuf(items);
   return verbMode.verbs?shuffled:shuffled.slice(0,verbCount===10?10:20);
  }
- if(mode==="exam2")return EXAM2_GROUPS.flatMap(([,items])=>items);
- if(mode==="exam2-section"){
-  const items=EXAM2_GROUPS.filter(([section])=>chosen.includes(section)).flatMap(([,items])=>items);
+ if(mode==="exam2"||mode==="exam2-section"){
+  const items=EXAM2_GROUPS.filter(([section])=>mode==="exam2"||chosen.includes(section)).flatMap(([,items])=>items);
   return rnd?shuf(items):items;
  }
  if(mode==="exam2-mix"||mode==="exam2-simulation"){
@@ -100,12 +105,25 @@ function modeOptions(modes){
   </label>`).join("");
 }
 function sectionPicker(id,title,sections){
+ const groups=new Map();
+ let unit="";
+ for(const [value,label] of sections){
+  const match=value.match(/^(?:Lesson )?(\d+)-/);
+  if(match)unit=ui("Unidad","Unit")+" "+match[1];
+  const group=value.startsWith("Review ")?ui("Repasos","Reviews"):unit;
+  if(!groups.has(group))groups.set(group,[]);
+  groups.get(group).push([value,label]);
+ }
  return `<fieldset class="lesson-settings section-picker" id="${id}" hidden>
   <legend>${title}</legend>
-  <div class="chips">${sections.map(([value,label],i)=>`<label><input type="checkbox" class="lc" value="${esc(value).replace(/"/g,"&quot;")}" ${i?"":"checked"}>${esc(label)}</label>`).join("")}</div>
+  <div class="section-groups">${[...groups].map(([group,options],groupIndex)=>`
+   <details class="section-group">
+    <summary><span>${group}</span><span class="section-count">${groupIndex?0:1} ${ui("de","of")} ${options.length}</span></summary>
+    <div class="chips">${options.map(([value,label],index)=>`<label><input type="checkbox" class="lc" value="${esc(value).replace(/"/g,"&quot;")}" ${groupIndex||index?"":"checked"}>${esc(label)}</label>`).join("")}</div>
+   </details>`).join("")}</div>
   <div class="row">
-   <button type="button" class="alt sm" data-section-selection="all">Todas</button>
-   <button type="button" class="alt sm" data-section-selection="none">Ninguna</button>
+   <button type="button" class="alt sm" data-section-selection="all">${ui("Todas","Select all")}</button>
+   <button type="button" class="alt sm" data-section-selection="none">${ui("Ninguna","Clear all")}</button>
   </div>
  </fieldset>`;
 }
@@ -114,24 +132,29 @@ const VERBS_PER_PAGE=10;
 function verbAudioPath(word,inflected=false){
  return `audio_verbos/${inflected?"formas/":""}${encodeURIComponent(word)}.wav`;
 }
-const pronunciationForms=[
- [0,"Forma base"],[3,"Presente con he, she, it"],[1,"Pasado simple"],
- [2,"Participio pasado"],[4,"Forma -ing del presente continuo"]
+const pronunciationForms=()=>[
+ [0,ui("Forma base","Base form")],[3,ui("Presente con he, she, it","Present with he, she, it")],[1,ui("Pasado simple","Simple past")],
+ [2,ui("Participio pasado","Past participle")],[4,ui("Forma -ing del presente continuo","Present continuous -ing form")]
 ];
+function speedOptions(){
+ return PLAYBACK_SPEEDS.map(speed=>`<option value="${speed}"${speed===1?" selected":""}>${speed}×</option>`).join("");
+}
 function pronunciationPanel(){
  return `<section class="box pronunciation" aria-labelledby="pronunciation-title">
-  <h1 id="pronunciation-title">Pronunciación de verbos</h1>
-  <p class="muted">Escucha una forma y repítela en voz alta.</p>
-  <nav class="pronunciation-pagination" aria-label="Páginas de verbos">
-   <button type="button" class="alt" data-page="-1" aria-label="Página anterior">Anterior</button>
+  <h2 id="pronunciation-title">${ui("Pronunciación de verbos","Verb pronunciation")}</h2>
+  <p class="muted">${ui("Escucha una forma y repítela en voz alta.","Listen to a verb form and repeat it aloud.")}</p>
+  <nav class="pronunciation-pagination" aria-label="${ui("Páginas de verbos","Verb pages")}">
+   <button type="button" class="alt" data-page="-1" aria-label="${ui("Página anterior","Previous page")}">${ui("Anterior","Previous")}</button>
    <span class="muted" id="pronunciation-page" aria-live="polite"></span>
-   <button type="button" class="alt" data-page="1">Siguiente página</button>
+   <button type="button" class="alt" data-page="1">${ui("Siguiente página","Next page")}</button>
   </nav>
-  <div id="pronunciation-verb" class="pronunciation-list" role="group" aria-label="Verbos de esta página"></div>
+  <div id="pronunciation-verb" class="pronunciation-list" role="group" aria-label="${ui("Verbos de esta página","Verbs on this page")}"></div>
   <div class="pronunciation-forms" aria-live="polite"></div>
   <div class="pronunciation-controls">
-   <label class="pronunciation-speed"><input type="checkbox" id="pronunciation-slow">Escuchar más lento</label>
-   <button type="button" id="pronunciation-next">Siguiente</button>
+   <label class="pronunciation-speed">${ui("Velocidad","Speed")}
+    <select id="pronunciation-playback-speed">${speedOptions()}</select>
+   </label>
+   <button type="button" id="pronunciation-next">${ui(ui("Siguiente","Next"),"Next")}</button>
   </div>
   <p class="muted pronunciation-status" role="status"></p>
   <audio id="pronunciation-audio" preload="none"></audio>
@@ -140,12 +163,13 @@ function pronunciationPanel(){
 function stopPronunciation(){
  $("#pronunciation-audio")?.pause();
 }
-function setupPronunciation(){
+function setupPronunciation(initialVerb=0,initialSpeed=1){
  const list=$("#pronunciation-verb"),forms=$(".pronunciation-forms"),audio=$("#pronunciation-audio");
- const status=$(".pronunciation-status"),slow=$("#pronunciation-slow");
+ const status=$(".pronunciation-status"),speed=$("#pronunciation-playback-speed");
  const next=$("#pronunciation-next"),pager=$(".pronunciation-pagination");
  const pages=Math.ceil(VERBOS.length/VERBS_PER_PAGE);
- let selected=0,page=-1,playback=0;
+ let selected=initialVerb,page=-1,playback=0;
+ speed.value=String(initialSpeed);
  function showForms(){
   const nextPage=Math.floor(selected/VERBS_PER_PAGE);
   if(nextPage!==page){
@@ -154,7 +178,7 @@ function setupPronunciation(){
    list.innerHTML=VERBOS.slice(offset,offset+VERBS_PER_PAGE).map(([base],index)=>
     `<button type="button" class="alt" lang="en" data-verb="${offset+index}">${esc(base)}</button>`
    ).join("");
-   $("#pronunciation-page").textContent=`Página ${page+1} de ${pages}`;
+   $("#pronunciation-page").textContent=`${ui("Página","Page")} ${page+1} ${ui("de","of")} ${pages}`;
    pager.querySelector('[data-page="-1"]').disabled=page===0;
    pager.querySelector('[data-page="1"]').disabled=page===pages-1;
   }
@@ -163,18 +187,18 @@ function setupPronunciation(){
   }
   const last=selected===VERBOS.length-1;
   next.disabled=last;
-  next.textContent=last?"Fin de la lista":"Siguiente";
+  next.textContent=last?ui("Fin de la lista","End of list"):ui("Siguiente","Next");
   next.classList.toggle("alt",last);
   playback++;
   audio.pause();
   status.textContent="";
-  forms.innerHTML=pronunciationForms.map(([i,label])=>{
+  forms.innerHTML=pronunciationForms().map(([i,label])=>{
    const words=verbFormWords(VERBOS[selected][i]);
    return `<div class="pronunciation-form">
     <span class="muted">${label}</span>
     <strong lang="en">${esc(words.join(" / "))}</strong>
     <div class="pronunciation-form-actions">${words.map((word,variant)=>
-     `<button type="button" class="alt sm" data-form="${i}" data-variant="${variant}" aria-label="Escuchar ${esc(word)}">Escuchar${words.length>1?` <span lang="en">${esc(word)}</span>`:""}</button>`
+     `<button type="button" class="alt sm" data-form="${i}" data-variant="${variant}" aria-label="${ui("Escuchar","Listen to")} ${esc(word)}">${ui("Escuchar","Listen")}${words.length>1?` <span lang="en">${esc(word)}</span>`:""}</button>`
     ).join("")}</div>
    </div>`;
   }).join("");
@@ -195,8 +219,8 @@ function setupPronunciation(){
   selected++;
   showForms();
  });
- function updateSpeed(){audio.playbackRate=slow.checked ? 0.75 : 1}
- slow.addEventListener("change",updateSpeed);
+ function updateSpeed(){audio.playbackRate=Number(speed.value)}
+ speed.addEventListener("change",updateSpeed);
  audio.addEventListener("ended",()=>{status.textContent=""});
  forms.addEventListener("click",async event=>{
   const button=event.target.closest("button[data-form]");
@@ -205,108 +229,136 @@ function setupPronunciation(){
   const word=verbFormWords(VERBOS[selected][form])[Number(button.dataset.variant)];
   audio.src=verbAudioPath(word,form!==0);
   updateSpeed();
-  status.textContent=`Reproduciendo: ${word}`;
+  status.textContent=`${ui("Reproduciendo","Playing")} · ${word}`;
   try{await audio.play()}
   catch(error){
-   if(request===playback)status.textContent="No se pudo reproducir el audio.";
+   if(request===playback)status.textContent=ui("No se pudo reproducir el audio.","Could not play the recording.");
   }
  });
  showForms();
+}
+function verbsPage(practicing,content){
+ return `<div class="verbs-page">
+  <section class="page-heading"><h1>${ui("Verbos","Verbs")}</h1></section>
+  <nav class="verb-navigation" aria-label="${ui("Secciones de verbos","Verb sections")}">
+   <a class="button alt" href="#pronunciacion" onclick="event.preventDefault();showPronunciation()"${practicing?"":' aria-current="page"'}>${ui("Pronunciación","Pronunciation")}</a>
+   <a class="button alt" href="#practicar-verbos" onclick="event.preventDefault();showVerbPractice()"${practicing?' aria-current="page"':""}>${ui("Practicar verbos","Practice verbs")}</a>
+  </nav>
+  ${content}
+ </div>`;
 }
 function showPronunciation(record=true){
  if($("#pronunciation-verb"))return;
  leavePractice();
  if(record)setScreenHistory("#pronunciacion");
- $("#open-pronunciation").setAttribute("aria-current","page");
- A.innerHTML=pronunciationPanel();
+ setSectionLink(true);
+ A.innerHTML=verbsPage(false,pronunciationPanel());
  setupPronunciation();
  focusScreen();
 }
-let practiceTab=0;
-function home(){
+function showVerbPractice(record=true){
+ if(record&&$("#verb-modes"))return;
+ leavePractice();
  stopPronunciation();
- $("#open-pronunciation").removeAttribute("aria-current");
+ if(record)setScreenHistory("#practicar-verbos");
+ setSectionLink(true);
+ A.innerHTML=verbsPage(true,`<form id="practice" class="box setup" onsubmit="event.preventDefault();start()">
+  <h2>${ui("Practicar verbos","Practice verbs")}</h2>
+  <div class="modes" id="verb-modes">
+   ${verbOptions(Object.keys(VERB_MODES).filter(mode=>!EXAM2_VERB_MODES.includes(mode)))}
+  </div>
+  ${practiceSettings()}
+ </form>`);
+ setupModeSettings();
+ if(record)focusScreen();
+}
+let practiceTab=0;
+function verbOptions(modes){
+ return modeOptions(modes.map(mode=>{
+  const config=VERB_MODES[mode];
+  const detail=config.verbs?`${config.verbs.length} ${ui("verbos en orden aleatorio.","verbs in random order.")}`:`${VERBOS.length} ${ui("verbos.","verbs.")} ${ui(...config.instruction)}`;
+  return [mode,ui(...config.title),detail];
+ }));
+}
+function home(){
+ $("#ui-language").disabled=false;
+ stopPronunciation();
+ setSectionLink(false);
  releasePracticeResources();
  S.run=false;try{speechSynthesis.cancel()}catch(e){}if(P.stop)P.stop();
  const modes=[
-  ["free","Práctica libre","Recorre las preguntas del banco principal."],
-  ["lesson","Por lección","Elige los temas que quieres practicar."],
-  ["mix","Mix","Responde 15 preguntas al azar, sin Review & Check."],
-  ["exam","Simulacro de lecciones 5 y 6","Practica con preguntas y ejercicios de esas lecciones."]
+  ["free",ui("Práctica libre","Free practice"),ui("Recorre las preguntas del banco principal.","Practice with the main question bank.")],
+  ["lesson",ui("Por lección","By lesson"),ui("Elige los temas que quieres practicar.","Choose the topics you want to practice.")],
+  ["mix","Mix",ui("Responde 15 preguntas al azar, sin Review & Check.","Answer 15 random questions from the lessons.")],
+  ["exam",ui("Simulacro de lecciones 5 y 6","Mock exam for Lessons 5 and 6"),ui("Practica con preguntas y ejercicios de esas lecciones.","Practice with questions and exercises from those lessons.")]
  ];
- const verbOptions=modes=>modeOptions(modes.map(mode=>{
-  const config=VERB_MODES[mode];
-  const detail=config.verbs?`${config.verbs.length} verbos en orden aleatorio.`:`${VERBOS.length} verbos. ${config.instruction}`;
-  return [mode,config.title,detail];
- }));
  A.innerHTML=`
   <section class="hero">
    <div class="hero-copy">
-    <h1>Simulador de <br>examen oral</h1>
-    <p>Escucha cada pregunta, responde en voz alta y compara tu respuesta con un ejemplo.</p>
-    <button class="alt" type="button" onclick="answers()">Ver respuestas</button>
+    <h1>${ui("Simulador de <br>examen oral","Oral exam <br>simulator")}</h1>
+    <p>${ui("Escucha cada pregunta, responde en voz alta y compara tu respuesta con un ejemplo.","Listen to each question, answer aloud, and compare your answer with an example.")}</p>
+    <button class="alt" type="button" onclick="answers()">${ui("Ver respuestas","Browse answers")}</button>
    </div>
    <div class="hero-art" aria-hidden="true"><div class="voice-disc">${waveform}</div></div>
   </section>
   <form id="practice" onsubmit="event.preventDefault();start()">
-   ${SRC?"":'<p class="notice">Tu navegador no tiene reconocimiento de voz. Puedes responder en voz alta y tocar “Ver respuesta”.</p>'}
+   ${SRC?"":`<p class="notice">${ui("Tu navegador no tiene reconocimiento de voz. Puedes responder en voz alta y consultar el repaso.","Speech recognition is unavailable in this browser. You can answer aloud and open the review.")}</p>`}
    <section class="box setup">
-    <div class="practice-tabs" id="practice-tabs" role="tablist" aria-label="Secciones de práctica">
-     <button type="button" class="alt" role="tab" id="practice-modes-tab" aria-controls="practice-modes" aria-selected="true">Examen 1</button>
-     <button type="button" class="alt" role="tab" id="exam2-modes-tab" aria-controls="exam2-modes" aria-selected="false" tabindex="-1">Examen 2</button>
-     <button type="button" class="alt" role="tab" id="verb-modes-tab" aria-controls="verb-modes" aria-selected="false" tabindex="-1">Verbos generales</button>
+    <div class="practice-tabs" id="practice-tabs" role="tablist" aria-label="${ui("Secciones de práctica","Practice sections")}">
+     <button type="button" class="alt" role="tab" id="practice-modes-tab" aria-controls="practice-modes" aria-selected="true">${ui("Curso 1","Course 1")}</button>
+     <button type="button" class="alt" role="tab" id="exam2-modes-tab" aria-controls="exam2-modes" aria-selected="false" tabindex="-1">${ui("Curso 2","Course 2")}</button>
     </div>
     <div class="modes" id="practice-modes" role="tabpanel" aria-labelledby="practice-modes-tab">
      ${modeOptions(modes)}
     </div>
     <div class="modes exam2-modes" id="exam2-modes" role="tabpanel" aria-labelledby="exam2-modes-tab" hidden>
-     <h3>Preguntas del examen</h3>
+     <h3>${ui("Preguntas del examen","Exam questions")}</h3>
      ${modeOptions([
-      ["exam2","Cuestionario completo","Las 40 preguntas de Question Time 1B y Review & Check 7 & 8."],
-      ["exam2-section","Por sección","Elige una o varias lecciones, el episodio de inglés práctico o el repaso."],
-      ["exam2-mix","Mix","15 preguntas al azar de las lecciones y Practical English."],
-      ["exam2-simulation","Simulacro del Examen 2","5 preguntas al azar y 2 de Review & Check 7 & 8."]
+      ["exam2",ui("Cuestionario completo","Full question set"),ui("Las 40 preguntas de Question Time 1B y Review & Check 7 & 8.","All 40 prompts from Question Time 1B and Review & Check 7 & 8.")],
+      ["exam2-section",ui("Por sección","By section"),ui("Elige una o varias lecciones, el episodio de inglés práctico o el repaso.","Choose one or more lessons, the Practical English episode, or the review.")],
+      ["exam2-mix","Mix",ui("15 preguntas al azar de las lecciones y Practical English.","15 random questions from the lessons and Practical English.")],
+      ["exam2-simulation",ui("Simulacro del Curso 2","Course 2 mock exam"),ui("5 preguntas al azar y 2 de Review & Check 7 & 8.","5 random questions and 2 Review & Check 7 & 8 prompts.")]
      ])}
-     <h3>Verbos en pasado simple</h3>
+     <h3>${ui("Verbos en pasado simple","Simple past verbs")}</h3>
      ${verbOptions(EXAM2_VERB_MODES)}
     </div>
-    <div class="modes" id="verb-modes" role="tabpanel" aria-labelledby="verb-modes-tab" hidden>
-     ${verbOptions(Object.keys(VERB_MODES).filter(mode=>!EXAM2_VERB_MODES.includes(mode)))}
-    </div>
-    <section class="session-settings" id="session-settings" aria-labelledby="settings-title" hidden>
-     <h2 id="settings-title">Ajustes de sesión</h2>
-     ${sectionPicker("lessons","Lecciones y repasos",LK.map(key=>[key,key]))}
-     ${sectionPicker("exam2-sections","Secciones del Examen 2",EXAM2_GROUPS.map(([title])=>[
-      title,title.replace(/^Lesson /,"").replace("Practical English — Episode","Practical English").split(" — ")[0]
-     ]))}
-     <div class="language-grid" id="language-settings">
-      <label class="field">Pregunta en<select id="ql"><option value="es">Español</option><option value="en">Inglés</option></select></label>
-      <label class="field">Mi respuesta en<select id="al"><option value="en">Inglés</option><option value="es">Español</option></select></label>
-     </div>
-     <label class="field" id="verb-count-setting" hidden>Verbos al azar
-      <select id="verb-count"><option value="10">10 verbos</option><option value="20" selected>20 verbos</option></select>
-     </label>
-     <label class="field speed" for="spd"><span>Velocidad de la voz <output id="speed-value" for="spd">1×</output></span></label>
-     <input type="range" id="spd" min="0.6" max="1.4" step="0.05" value="1">
-     <div class="options">
-      <label id="random-setting"><input type="checkbox" id="rnd" checked>Orden aleatorio</label>
-      <label><input type="checkbox" id="shw" checked>Mostrar el repaso después de cada pregunta</label>
-     </div>
-     <p class="notice" id="msg" role="alert" hidden></p>
-     <button class="primary-action" type="submit">Empezar práctica</button>
-    </section>
+    ${practiceSettings()}
    </section>
   </form>`;
- $("#spd").addEventListener("input",e=>{$("#speed-value").textContent=e.target.value+"×"});
  setupModeSettings();
+}
+function practiceSettings(){
+ return ` <section class="session-settings" id="session-settings" aria-labelledby="settings-title" hidden>
+  <h2 id="settings-title">${ui("Ajustes de sesión","Session settings")}</h2>
+  ${sectionPicker("lessons",ui("Lecciones y repasos","Lessons and reviews"),LK.map(key=>[key,key]))}
+  ${sectionPicker("exam2-sections",ui("Secciones del Curso 2","Course 2 sections"),EXAM2_GROUPS.map(([title])=>[
+   title,title.replace(/^Lesson /,"").replace("Practical English — Episode","Practical English").split(" — ")[0]
+  ]))}
+  <label class="field" id="language-settings">${ui("Pregunta en","Question language")}
+   <select id="ql"><option value="es">${ui("Español","Spanish")}</option><option value="en">${ui("Inglés","English")}</option></select>
+  </label>
+  <label class="field" id="verb-count-setting" hidden>${ui("Verbos al azar","Random verbs")}
+   <select id="verb-count"><option value="10">${ui("10 verbos","10 verbs")}</option><option value="20" selected>${ui("20 verbos","20 verbs")}</option></select>
+  </label>
+  <label class="field" id="playback-speed-setting">${ui("Velocidad de reproducción","Playback speed")}
+   <select id="playback-speed">${speedOptions()}</select>
+  </label>
+  <p class="notice" id="msg" role="alert" hidden></p>
+  <button class="primary-action" type="submit">${ui("Empezar práctica","Start practice")}</button>
+ </section>`;
+}
+function updateSectionCount(group){
+ const selected=group.querySelectorAll(".lc:checked").length;
+ const total=group.querySelectorAll(".lc").length;
+ group.querySelector(".section-count").textContent=`${selected} ${ui("de","of")} ${total}`;
 }
 function setupModeSettings(){
  const form=$("#practice"),settings=$("#session-settings");
  const tabs=[...form.querySelectorAll('[role="tab"]')];
- const panels=tabs.map(tab=>document.getElementById(tab.getAttribute("aria-controls")));
+ const panels=tabs.length?tabs.map(tab=>document.getElementById(tab.getAttribute("aria-controls"))):[form.querySelector("#verb-modes")];
  let selected=null;
  function selectMode(panel,radio){
-  practiceTab=panels.indexOf(panel);
+  if(tabs.length)practiceTab=panels.indexOf(panel);
   if(selected&&selected!==radio)selected.checked=false;
   selected=radio;
   tabs.forEach((tab,index)=>{
@@ -326,7 +378,6 @@ function setupModeSettings(){
   $("#exam2-sections").hidden=mode!=="exam2-section";
   $("#language-settings").hidden=isVerb;
   $("#verb-count-setting").hidden=!isVerb||Boolean(VERB_MODES[mode].verbs);
-  $("#random-setting").hidden=!["lesson","free","exam2-section"].includes(mode);
   $("#msg").hidden=true;
  }
  function selectTab(index){
@@ -336,7 +387,7 @@ function setupModeSettings(){
   selectMode(panel,radio);
  }
  tabs.forEach((tab,index)=>tab.addEventListener("click",()=>selectTab(index)));
- $("#practice-tabs").addEventListener("keydown",event=>{
+ $("#practice-tabs")?.addEventListener("keydown",event=>{
   const index=tabs.indexOf(event.target);
   if(index<0)return;
   const keys={ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:tabs.length-1};
@@ -351,19 +402,21 @@ function setupModeSettings(){
   if(bulk){
    const picker=bulk.closest(".section-picker");
    picker.querySelectorAll(".lc").forEach(input=>input.checked=bulk.dataset.sectionSelection==="all");
+   picker.querySelectorAll(".section-group").forEach(updateSectionCount);
    return;
   }
   const radio=event.target;
   if(radio!==selected)return;
-  const panel=radio.closest('[role="tabpanel"]');
+  const panel=radio.closest(".modes");
   delete panel.dataset.selectedMode;
   selectMode(panel,null);
  });
  form.addEventListener("change",event=>{
-  const radio=event.target;
-  if(radio.name==="mode"&&radio.checked)selectMode(radio.closest('[role="tabpanel"]'),radio);
+  const input=event.target;
+  if(input.classList.contains("lc"))updateSectionCount(input.closest(".section-group"));
+  if(input.name==="mode"&&input.checked)selectMode(input.closest(".modes"),input);
  });
- selectTab(practiceTab);
+ selectTab(tabs.length?practiceTab:0);
 }
 async function start(){
  const selected=$("#practice input[name=mode]:checked");
@@ -373,16 +426,16 @@ async function start(){
  const chosen=picker?[...document.querySelectorAll(picker+" .lc:checked")].map(input=>input.value):[];
  if(picker&&!chosen.length){
   const message=$("#msg");
-  message.textContent=mode==="exam2-section"?"Marca al menos una sección.":"Marca al menos una lección.";
+  message.textContent=mode==="exam2-section"?ui("Marca al menos una sección.","Select at least one section."):ui("Marca al menos una lección.","Select at least one lesson.");
   message.hidden=false;
   return;
  }
  const verbMode=VERB_MODES[mode]||null;
  const settings={
-  verbMode,qlang:verbMode?"en":$("#ql").value,alang:verbMode?"en":$("#al").value,
-  speed:Number($("#spd").value),showEach:$("#shw").checked
+  verbMode,qlang:verbMode?"en":$("#ql").value,
+  speed:Number($("#playback-speed").value)
  };
- const items=build(mode,chosen,$("#rnd").checked,Number($("#verb-count").value));
+ const items=build(mode,chosen,true,Number($("#verb-count").value));
  await launchPractice(items,settings);
 }
 async function launchPractice(items,settings){
@@ -392,7 +445,7 @@ async function launchPractice(items,settings){
  try{speechSynthesis.getVoices()}catch(e){}
  setScreenHistory("#sesion");
  session();
- if(S.verbMode&&SRC&&supportsRecognitionTrack())prepareVoiceMeter();
+ if(SRC&&navigator.mediaDevices?.getUserMedia&&supportsRecognitionTrack())prepareVoiceMeter();
  await beginPractice(S.qlang==="en"&&!S.verbMode?loadManifest():null);
 }
 function focusScreen(){
@@ -400,29 +453,32 @@ function focusScreen(){
  window.scrollTo(0,0);
 }
 function session(){
+ $("#ui-language").disabled=true;
  A.innerHTML=`<section class="box session">
   <div class="cnt" id="cnt"></div>
   ${S.items[0]?.kind==="exam2"?'<p class="muted" id="exam-lesson"></p>':""}
-  ${S.verbMode?`<p class="verb-cue">Di <strong lang="en">${S.verbMode.phrase}</strong> + ${S.verbMode.answerForm}</p>`:""}
+  ${S.verbMode?`<p class="verb-cue">${ui("Di","Say")} <strong lang="en">${S.verbMode.phrase}</strong> + ${ui(...S.verbMode.answerForm)}</p>`:""}
   <div id="orb" aria-hidden="true">${waveform}</div>
-  <h1 class="state" role="status" id="st">Preparando la práctica</h1>
+  <h1 class="state" role="status" id="st">${ui("Preparando la práctica","Getting ready")}</h1>
   <div class="timer" id="timer">00:00</div>
   <p class="notice warn" id="warn" role="alert"></p>
   <div class="review" id="rv" hidden></div>
-  <button type="button" id="finish-answer" class="primary-action" onclick="ab('finish')" hidden>Terminé de responder</button>
+  <button type="button" id="finish-answer" class="primary-action" onclick="ab('finish')" hidden>${ui("Terminé de responder","Done answering")}</button>
   <div class="row session-nav">
-   <button class="alt" onclick="ab('prev')">Anterior</button>
-   <button class="alt" onclick="ab('repeat')">Repetir</button>
-   <button id="session-next" data-action="reveal" onclick="ab(this.dataset.action)" disabled>Ver respuesta</button>
+   <button class="alt" onclick="ab('prev')">${ui("Anterior","Previous")}</button>
+   <button class="alt" onclick="ab('repeat')">${ui("Repetir","Repeat")}</button>
+   <button id="session-next" data-action="reveal" onclick="ab(this.dataset.action)" disabled>${revealLabel()}</button>
   </div>
   <div class="session-tools">
-   <button id="session-skip" class="quiet" onclick="ab('next')" hidden>Saltar</button>
-   <button class="quiet session-end" onclick="ab('end')">Terminar sesión</button>
+   <button id="session-skip" class="quiet" onclick="ab('next')" hidden>${ui("Saltar","Skip")}</button>
+   <button class="quiet session-end" onclick="ab('end')">${ui("Terminar sesión","End session")}</button>
   </div>
  </section>`;
  focusScreen();
 }
 const ab=c=>{if(S.abort)S.abort(c)};
+function revealLabel(){return S.qlang==="es"?ui("Ver pregunta","Show question"):ui("Ver respuesta","Show answer")}
+function modelHeading(qlang){return qlang==="es"?ui("Pregunta en inglés","Question in English"):ui("Respuesta modelo","Sample answer")}
 function sessionAction(label,action){
  const next=$("#session-next");
  if(!next)return;
@@ -430,28 +486,28 @@ function sessionAction(label,action){
  next.dataset.action=action;
  next.disabled=false;
 }
-const LBL={speaking:"Escucha la pregunta",listening:"Responde en voz alta",hearing:"Escuchando tu respuesta",preparing:"Preparando la escucha",processing:"Procesando respuesta",manual:"Micrófono no disponible",review:"Repaso",waiting:"En espera"};
+const LBL={speaking:()=>ui("Escucha la pregunta","Listen to the question"),listening:()=>ui("Responde en voz alta","Answer out loud"),hearing:()=>ui("Escuchando tu respuesta","Listening to your answer"),preparing:()=>ui("Preparando la escucha","Getting ready to listen"),processing:()=>ui("Procesando respuesta","Processing your answer"),manual:()=>ui("Micrófono no disponible","Microphone unavailable"),review:()=>ui("Repaso","Review"),waiting:()=>ui("En espera","Waiting")};
 function setState(n){
  const o=$("#orb"),s=$("#st");if(!o)return;
  o.className="o-"+n;
- s.textContent=S.verbMode&&n==="speaking"?"Escucha el verbo":LBL[n];
+ s.textContent=S.verbMode&&n==="speaking"?ui("Escucha el verbo","Listen to the verb"):LBL[n]();
  const finishButton=$("#finish-answer");
  finishButton.hidden=n!=="listening"&&n!=="hearing"&&n!=="processing";
  finishButton.disabled=n==="processing";
  if(n==="processing")$("#session-next").disabled=true;
  if(n==="speaking"){
   $("#session-skip").hidden=false;
-  sessionAction("Ver respuesta","reveal");
+  sessionAction(revealLabel(),"reveal");
  }
  if(n==="review"){
   $("#session-skip").hidden=true;
-  sessionAction(S.i+1===S.items.length?"Ver resumen":"Siguiente","finish");
+  sessionAction(S.i+1===S.items.length?ui("Ver resumen","See summary"):ui("Siguiente","Next"),"finish");
  }
 }
 const warn=t=>{const w=$("#warn");if(w)w.textContent=t};
-function reviewPrompt(it){
- if(it.kind==="verb")return `<p class="go">${esc(it.n)} · Forma base: <span lang="en">${esc(it.base)}</span></p>`;
- return `<p class="go">${esc(it.n)} ${esc(it.es)}</p><p class="en">${esc(it.en)}</p>`;
+function reviewPrompt(it,qlang){
+ if(it.kind==="verb")return `<p class="go">${esc(it.n)} · ${ui("Forma base","Base form")} <span lang="en">${esc(it.base)}</span></p>`;
+ return `<p class="go">${esc(it.n)} ${esc(it.es)}</p>${qlang==="en"?`<p class="en" lang="en">${esc(it.en)}</p>`:""}`;
 }
 const verbVocabulary=new Set(VERBOS.concat(...PAST_TABLES).flat().flatMap(verbFormWords));
 const verbHomophones={
@@ -472,13 +528,21 @@ function verbRecognitionNote(text,expected,alternatives){
  const accepted=verbFormWords(expected);
  if(accepted.includes(heard))return "";
  const homophone=accepted.find(word=>verbHomophones[word]===heard);
- if(homophone)return `«${heard}» y «${homophone}» suenan igual en inglés americano.`;
+ if(homophone)return ui(`«${heard}» y «${homophone}» suenan igual en inglés americano.`,`“${heard}” and “${homophone}” sound the same in American English.`);
  const candidates=[...new Set(alternatives.map(verbFromTranscript))]
   .filter(word=>word!==heard&&verbVocabulary.has(word));
  if(candidates.length){
-  return `Otras opciones del navegador: ${candidates.map(word=>`«${word}»`).join(", ")}.`;
+  return `${ui("Otras opciones del navegador","Other possible transcriptions")} · ${candidates.map(word=>`«${word}»`).join(", ")}.`;
  }
- return `Para reintentar, di tu respuesta en «${verbRetryExample()}».`;
+ return ui(`Para reintentar, di tu respuesta en «${verbRetryExample()}».`,`Try again using “${verbRetryExample()}”.`);
+}
+function reviewAnswer(entry,qlang){
+ if(entry.skipped)return ui("[saltada]","[skipped]");
+ if(entry.consulted)return qlang==="es"?ui("Pregunta consultada","Question viewed"):ui("Respuesta consultada","Sample answer viewed");
+ return entry.ans||(entry.it.kind==="verb"?ui("Sin transcripción","No transcript"):ui("[sin respuesta]","[no answer]"));
+}
+function oralModelAnswer(entry,qlang){
+ return `<dd lang="en">${esc(qlang==="es"?entry.it.en:entry.model)}</dd>`;
 }
 function showRv(e){
  const review=$("#rv");
@@ -487,17 +551,17 @@ function showRv(e){
  const words=isVerb?verbFormWords(e.model):[];
  const modelAnswer=isVerb?`<dd class="review-model"><span lang="en">${esc(words.join(" / "))}</span>
   <span class="review-model-actions">${words.map((word,i)=>
-   `<button type="button" class="alt" data-model="${i}" aria-label="Escuchar ${esc(word)}">Escuchar${words.length>1?` <span lang="en">${esc(word)}</span>`:""}</button>`
+   `<button type="button" class="alt" data-model="${i}" aria-label="${ui("Escuchar","Listen to")} ${esc(word)}">${ui("Escuchar","Listen")}${words.length>1?` <span lang="en">${esc(word)}</span>`:""}</button>`
   ).join("")}</span>
-  <audio preload="none" src="${verbAudioPath(words[0],true)}"></audio></dd>`:`<dd>${esc(e.model)}</dd>`;
+  <audio preload="none" src="${verbAudioPath(words[0],true)}"></audio></dd>`:oralModelAnswer(e,S.qlang);
  $("#orb").hidden=true;
  $("#timer").hidden=true;
  review.innerHTML=`
-  ${reviewPrompt(e.it)}
-  <dl class="comparison"><div><dt>Tu respuesta</dt><dd>${esc(e.ans)}</dd></div>
-   <div><dt>Respuesta modelo</dt>${modelAnswer}</div></dl>
+  ${reviewPrompt(e.it,S.qlang)}
+  <dl class="comparison"><div><dt>${ui("Tu respuesta","Your answer")}</dt><dd>${esc(reviewAnswer(e,S.qlang))}</dd></div>
+   <div><dt>${modelHeading(S.qlang)}</dt>${modelAnswer}</div></dl>
   ${e.recognitionNote?`<p class="muted">${esc(e.recognitionNote)}</p>`:""}
-  <p class="muted">${S.verbMode?"Tiempo para responder":"Duración"}: ${e.secs.toFixed(1)} s</p>`;
+  <p class="muted">${S.verbMode?ui("Tiempo para responder","Time to answer"):ui("Duración","Duration")}: ${e.secs.toFixed(1)} s</p>`;
  review.hidden=false;
  const audio=review.querySelector("audio");
  if(audio){
@@ -508,14 +572,16 @@ function showRv(e){
    const file=verbAudioPath(words[Number(button.dataset.model)],true);
    if(audio.getAttribute("src")!==file)audio.src=file;
    audio.currentTime=0;
+   audio.playbackRate=S.speed;
    try{await audio.play()}
-   catch(error){if(audio.isConnected&&!review.hidden)warn("No se pudo reproducir la respuesta modelo.")}
+   catch(error){if(audio.isConnected&&!review.hidden)warn(ui("No se pudo reproducir la respuesta modelo.","Could not play the sample answer."))}
   });
  }
  return audio;
 }
 function hideRv(){const r=$("#rv");if(r)r.hidden=true;const o=$("#orb"),t=$("#timer");if(o){o.hidden=false;t.hidden=false}}
 function leavePractice(){
+ $("#ui-language").disabled=false;
  if(!S.run)return;
  S.run=false;
  S.abort?.("home");
@@ -532,11 +598,11 @@ function answers(record=true){
  leavePractice();
  stopPronunciation();
  if(record)setScreenHistory("#respuestas");
- $("#open-pronunciation").removeAttribute("aria-current");
+ setSectionLink(false);
  const g=Object.keys(D.lessons).map(k=>[k.startsWith("Practical")?k:"Lesson "+k,lessonQuestions(k)])
   .concat(Object.keys(D.reviews).map(t=>["Review & Check "+t,revI(t)]),EXAM2_GROUPS);
- A.innerHTML=`<section class="page-heading"><h1>Banco de respuestas</h1>
-  <p>Usa estas respuestas como ejemplo y adáptalas a tu vida.</p></section>
+ A.innerHTML=`<section class="page-heading"><h1>${ui("Banco de respuestas","Answer bank")}</h1>
+  <p>${ui("Usa estas respuestas como ejemplo y adáptalas a tu vida.","Use these sample answers and adapt them to your life.")}</p></section>
   <div class="catalog">${g.map(([t,its])=>`<section class="box"><h2>${esc(t)}</h2>`+its.map(it=>`
    <div class="item"><p class="go">${esc(it.n)} ${esc(it.en)}</p><p class="en">${esc(it.es)}</p>
     <p class="example">${esc(model(it))}</p></div>`).join("")+"</section>").join("")}</div>`;
@@ -544,29 +610,30 @@ function answers(record=true){
 }
 const reports=new Map();
 function summary(){
+ $("#ui-language").disabled=false;
  releasePracticeResources();
  S.run=false;
  const entries=S.items.flatMap((_,index)=>S.log.has(index)?[S.log.get(index)]:[]);
  const answered=entries.filter(entry=>entry.counted);
  const stats={ans:answered.length,secs:answered.map(entry=>entry.secs),
   rep:S.st.rep,skip:entries.filter(entry=>entry.skipped).length};
- const report={stats,entries,verbMode:S.verbMode};
+ const report={stats,entries,verbMode:S.verbMode,qlang:S.qlang};
  const id=reports.size+1;
  reports.set(id,report);
  setScreenHistory("#resumen",true,{report:id});
  renderSummary(report);
 }
-function renderSummary({stats:s,entries,verbMode}){
+function renderSummary({stats:s,entries,verbMode,qlang}){
  stopPronunciation();
- $("#open-pronunciation").removeAttribute("aria-current");
+ setSectionLink(Boolean(verbMode&&!verbMode.verbs));
  const av=s.secs.length?(s.secs.reduce((a,b)=>a+b,0)/s.secs.length).toFixed(1)+" s":"—";
- const stats=[["Respondidas",s.ans],[verbMode?"Tiempo promedio":"Duración promedio",av],["Repetidas",s.rep],["Saltadas",s.skip]];
- A.innerHTML=`<section class="page-heading"><h1>Resumen de la sesión</h1></section>
+ const stats=[[ui("Respondidas","Answered"),s.ans],[verbMode?ui("Tiempo promedio","Average response time"):ui("Duración promedio","Average duration"),av],[ui("Repetidas","Repeated"),s.rep],[ui("Saltadas","Skipped"),s.skip]];
+ A.innerHTML=`<section class="page-heading"><h1>${ui("Resumen de la sesión","Session summary")}</h1></section>
   <dl class="stats">${stats.map(([label,value])=>`<div class="box"><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>
-  <section class="box"><h2>${verbMode?verbMode.title:"Repaso de preguntas"}</h2>
-   ${entries.length?entries.map(e=>`<div class="item">${reviewPrompt(e.it)}
-    <dl class="comparison"><div><dt>Tu respuesta</dt><dd>${esc(e.ans)}</dd></div>
-     <div><dt>Respuesta modelo</dt><dd>${esc(e.it.kind==="verb"?verbFormWords(e.model).join(" / "):e.model)}</dd></div></dl></div>`).join(""):"<p>No hubo respuestas en esta sesión.</p>"}
+  <section class="box"><h2>${verbMode?ui(...verbMode.title):ui("Repaso de preguntas","Question review")}</h2>
+   ${entries.length?entries.map(e=>`<div class="item">${reviewPrompt(e.it,qlang)}
+    <dl class="comparison"><div><dt>${ui("Tu respuesta","Your answer")}</dt><dd>${esc(reviewAnswer(e,qlang))}</dd></div>
+     <div><dt>${modelHeading(qlang)}</dt>${e.it.kind==="verb"?`<dd lang="en">${esc(verbFormWords(e.model).join(" / "))}</dd>`:oralModelAnswer(e,qlang)}</div></dl></div>`).join(""):`<p>${ui("No hubo respuestas en esta sesión.","There were no answers in this session.")}</p>`}
   </section>`;
  focusScreen();
 }
@@ -581,6 +648,7 @@ function setScreenHistory(hash,replace=false,state=null){
 }
 function restoreScreen(){
  if(location.hash==="#pronunciacion")return showPronunciation(false);
+ if(location.hash==="#practicar-verbos")return showVerbPractice(false);
  if(location.hash==="#respuestas")return answers(false);
  if(location.hash==="#resumen"){
   const report=reports.get(history.state?.report);
@@ -591,7 +659,7 @@ function restoreScreen(){
  }
  // Adelante o recargar no debe iniciar el micrófono automáticamente.
  if(location.hash==="#sesion"||location.hash==="#resumen")setScreenHistory("#practice",true);
- if(!$("#practice")){
+ if(!$("#practice")||$("#verb-modes")){
   leavePractice();
   home();
  }
@@ -604,7 +672,7 @@ window.addEventListener("popstate",restoreScreen);
 let MAN=null,manifestRequest=null;
 const P={stop:null};
 function loadManifest(){
- if(!manifestRequest)manifestRequest=fetchManifest();
+ if(!manifestRequest)manifestRequest=globalThis.ENGLISH_AUDIO?Promise.resolve(globalThis.ENGLISH_AUDIO):fetchManifest();
  return manifestRequest;
 }
 async function fetchManifest(){
@@ -648,16 +716,16 @@ function playFile(url){return new Promise((res,rej)=>{
  S.abort=c=>{try{a.pause()}catch(e){}fin(c)};
  a.play().catch(e=>fin(undefined,e))})}
 async function speak(text,lang,file){
- const recordings=lang==="es"?globalThis.CHATTERBOX_AUDIO:MAN;
+ const recordings=lang==="es"?globalThis.CHATTERBOX_AUDIO:(globalThis.ENGLISH_AUDIO||MAN);
  const f=file||recordings?.[lang+"|"+text];
  if(f){try{return await playFile(f)}catch(e){console.error("audio:",e)}}
  return sysSpeak(text,lang)}
 const micErrors={
- "not-allowed":"Permite el micrófono en la configuración de este sitio para la próxima práctica.",
- "service-not-allowed":"El navegador bloqueó el reconocimiento de voz.",
- "network":"No se pudo conectar con el reconocimiento de voz.",
- "audio-capture":"No se encontró un micrófono disponible.",
- "language-not-supported":"El navegador no puede reconocer el idioma seleccionado."
+ "not-allowed":()=>ui("Permite el micrófono en la configuración de este sitio para la próxima práctica.","Allow microphone access in this site’s settings before your next session."),
+ "service-not-allowed":()=>ui("El navegador bloqueó el reconocimiento de voz.","The browser blocked speech recognition."),
+ "network":()=>ui("No se pudo conectar con el reconocimiento de voz.","Could not connect to speech recognition."),
+ "audio-capture":()=>ui("No se encontró un micrófono disponible.","No microphone was found."),
+ "language-not-supported":()=>ui("El navegador no puede reconocer el idioma seleccionado.","The browser cannot recognize the selected language.")
 };
 
 async function keepScreenAwake(items){
@@ -729,7 +797,7 @@ async function beginPractice(ready){
  S.micError="";
  S.legacyMicUsed=false;
  if(SRC&&navigator.mediaDevices?.getUserMedia&&supportsRecognitionTrack()){
-  $("#st").textContent="Preparando el micrófono";
+  $("#st").textContent=ui("Preparando el micrófono","Setting up the microphone");
   try{
    const stream=await requestMicrophone();
    if(cancelled){
@@ -739,7 +807,7 @@ async function beginPractice(ready){
    const track=stream.getAudioTracks()[0];
    if(!track||track.readyState!=="live"){
     stream.getTracks().forEach(input=>input.stop());
-    S.micError=micErrors["audio-capture"];
+    S.micError=micErrors["audio-capture"]();
    }else{
     S.micTrack=track;
     track.enabled=false;
@@ -747,7 +815,7 @@ async function beginPractice(ready){
    }
   }catch(error){
    if(cancelled)return;
-   S.micError=error.name==="NotAllowedError"?micErrors["not-allowed"]:micErrors["audio-capture"];
+   S.micError=error.name==="NotAllowedError"?micErrors["not-allowed"]():micErrors["audio-capture"]();
   }
  }
  await ready;
@@ -806,8 +874,9 @@ function listen(ns=20,singleWord=false){return new Promise(res=>{
   stopRecognition();
   if(!readyAt)readyAt=Date.now();
   setState("manual");
-  sessionAction("Ver respuesta","finish");
-  warn(message+" Responde en voz alta y pulsa «Ver respuesta» para ver la solución.");
+  const label=revealLabel();
+  sessionAction(label,"finish");
+  warn(`${message} ${ui(`Responde en voz alta y pulsa «${label}» para continuar.`,`Answer aloud and select “${label}” to continue.`)}`);
  }
  S.abort=action=>action==="finish"?finishAnswer():end({cmd:action});
  tm=setInterval(()=>{
@@ -823,27 +892,25 @@ function listen(ns=20,singleWord=false){return new Promise(res=>{
   if(now-t0>MAX*1000)return finishAnswer();
   if(manual)return;
   if(!readyAt){
-   if(now-t0>ns*1000)waitForManualFinish("El reconocimiento de voz no se inició.");
+   if(now-t0>ns*1000)waitForManualFinish(ui("El reconocimiento de voz no se inició.","Speech recognition did not start."));
    return;
   }
-  if(singleWord){
-   const hasSound=voiceMeter?.()===true;
-   if(hasSound)voiceMeasured=true;
-   if(hasSound||(!voiceMeasured&&voiceActive))markVoice(now);
-  }
+  const hasSound=voiceMeter?.();
+  if(hasSound===true)voiceMeasured=true;
+  if(hasSound===true||((hasSound==null||!voiceMeasured)&&voiceActive))markVoice(now);
   if(vs&&now-last>=silence)return finishAnswer();
   if(!vs&&now-readyAt>=ns*1000)return finishAnswer();
   if(!vs&&!retrying&&!noVoiceNotice&&now-readyAt>=5000){
    noVoiceNotice=true;
-   warn("No se detecta voz. Revisa que el micrófono seleccionado esté activo y no esté silenciado.");
+   warn(ui("No se detecta voz. Revisa que el micrófono seleccionado esté activo y no esté silenciado.","No voice detected. Check that your microphone is on and unmuted."));
   }
- },singleWord?50:200);
+ },50);
 
  if(S.micError)return waitForManualFinish(S.micError);
- if(!SRC)return waitForManualFinish("Este navegador no tiene reconocimiento de voz.");
+ if(!SRC)return waitForManualFinish(ui("Este navegador no tiene reconocimiento de voz.","Speech recognition is unavailable in this browser."));
 
  rec=new SRC();
- rec.lang=S.alang==="es"?"es-MX":"en-US";
+ rec.lang="en-US";
  // Conserva el modo de frases breves cuando el navegador usa el micrófono directamente.
  rec.continuous=!singleWord||Boolean(track);
  rec.interimResults=true;
@@ -852,15 +919,13 @@ function listen(ns=20,singleWord=false){return new Promise(res=>{
   if(finishing)return;
   if(!readyAt)readyAt=Date.now();
   if(!vs)setState("listening");
-  if(retrying)warn(`No se entendió la palabra. Dila otra vez o prueba «${verbRetryExample()}».`);
+  if(retrying)warn(ui(`No se entendió la palabra. Dila otra vez o prueba «${verbRetryExample()}».`,`The word wasn’t recognized. Say it again or try “${verbRetryExample()}”.`));
  };
- if(singleWord){
-  rec.onspeechstart=()=>{voiceActive=true};
-  rec.onspeechend=()=>{
-   voiceActive=false;
-   if(!finishing&&!voiceMeasured)markVoice(Date.now());
-  };
- }
+ rec.onspeechstart=()=>{voiceActive=true};
+ rec.onspeechend=()=>{
+  voiceActive=false;
+  if(!finishing&&!voiceMeasured)markVoice(Date.now());
+ };
  rec.onnomatch=()=>{if(singleWord)retrying=true};
  rec.onresult=event=>{
   const results=Array.from(event.results);
@@ -875,11 +940,11 @@ function listen(ns=20,singleWord=false){return new Promise(res=>{
    retrying=false;
    warn("");
   }
-  if(!finishing&&(!singleWord||!voiceMeasured))markVoice(Date.now());
+  if(!finishing&&!voiceMeasured)markVoice(Date.now());
  };
  rec.onerror=event=>{
   if(singleWord&&event.error==="no-speech")retrying=true;
-  const message=micErrors[event.error];
+  const message=micErrors[event.error]?.();
   if(!message)return;
   S.micError=message;
   if(finishing)return done();
@@ -890,7 +955,7 @@ function listen(ns=20,singleWord=false){return new Promise(res=>{
   try{
    if(track){
     if(track.readyState!=="live"){
-     S.micError="Se desconectó el micrófono.";
+     S.micError=ui("Se desconectó el micrófono.","The microphone disconnected.");
      return waitForManualFinish(S.micError);
     }
     track.enabled=true;
@@ -904,14 +969,14 @@ function listen(ns=20,singleWord=false){return new Promise(res=>{
     if(over||manual||finishing)return;
     if(permission?.state!=="granted"){
      if(singleWord&&txt())return;
-     S.micError="El navegador dejó de tener acceso al micrófono. Permítelo en la configuración de este sitio.";
+     S.micError=ui("El navegador dejó de tener acceso al micrófono. Permítelo en la configuración de este sitio.","The browser lost access to the microphone. Allow access in this site’s settings.");
      return waitForManualFinish(S.micError);
     }
    }
    S.legacyMicUsed=true;
    rec.start();
   }catch(e){
-   S.micError="No se pudo iniciar el reconocimiento de voz.";
+   S.micError=ui("No se pudo iniciar el reconocimiento de voz.","Could not start speech recognition.");
    waitForManualFinish(S.micError);
   }
  }
@@ -945,7 +1010,7 @@ function isCurrentPractice(items){
 async function run(){
  const items=S.items,examLesson=$("#exam-lesson");
  while(isCurrentPractice(items)&&S.i<items.length){
-  $("#cnt").textContent=`${S.verbMode?"Verbo":"Pregunta"} ${S.i+1} de ${S.items.length}`;
+  $("#cnt").textContent=`${S.verbMode?ui("Verbo","Verb"):ui("Pregunta","Question")} ${S.i+1} ${ui("de","of")} ${S.items.length}`;
   const it=items[S.i];
   if(examLesson)examLesson.textContent=it.l;
   const r=await runItem(it,items);
@@ -954,7 +1019,7 @@ async function run(){
   if(r=="repeat"){S.st.rep++;continue}
   if(r=="prev"){S.i=Math.max(0,S.i-1);continue}
   if(r==="next"){
-   if(!S.log.has(S.i))S.log.set(S.i,{it,ans:"[saltada]",secs:0,model:model(it,S.alang),skipped:true});
+   if(!S.log.has(S.i))S.log.set(S.i,{it,ans:"",secs:0,model:model(it),skipped:true});
    S.i++;
    continue;
   }
@@ -985,49 +1050,97 @@ async function runItem(it,items){
  const r=await answerPrompt(parts,items,isVerb,file);
  if(!isCurrentPractice(items))return;
  if(r.cmd&&r.cmd!=="reveal")return r.cmd;
- let consulted=r.cmd==="reveal",text=r.text||"",secs=r.secs||0,manual=r.manual;
- if(it.kind==="expand"&&secs<MINX&&!manual&&!consulted){
+ let consulted=r.cmd==="reveal",text=r.text||"",secs=r.secs||0;
+ if(it.kind==="expand"&&secs<MINX&&!r.manual&&!consulted){
   const r2=await answerPrompt([SHORT[S.qlang]],items);
   if(!isCurrentPractice(items))return;
   if(r2.cmd&&r2.cmd!=="reveal")return r2.cmd;
   consulted=r2.cmd==="reveal";
   text=[text,r2.text].filter(Boolean).join(" ");
   secs+=r2.secs||0;
-  manual=r2.manual;
  }
  const counted=!consulted&&Boolean(text);
- const example=model(it,S.alang);
+ const example=model(it);
  const recognitionNote=isVerb&&!consulted?verbRecognitionNote(text,example,r.alternatives||[]):"";
- const answer=consulted?"Respuesta consultada":text||(isVerb?"Sin transcripción":"[sin respuesta]");
  const previous=S.log.get(S.i);
- const entry={it,ans:answer,secs,model:example,recognitionNote,counted};
+ const entry={it,ans:text,secs,model:example,recognitionNote,counted,consulted};
  S.log.set(S.i,entry);
- if(consulted||S.showEach||manual||(isVerb&&!text)){
-  warn("");
-  setState("review");
-  const reviewAudio=showRv(entry);
-  const c2=await new Promise(res=>{S.abort=k=>{S.abort=null;res(k=="finish"||k=="next"?"advance":k)}});
-  reviewAudio?.pause();
-  if(!isCurrentPractice(items))return;
-  hideRv();
-  if(c2==="repeat"){
-   if(previous)S.log.set(S.i,previous);
-   else S.log.delete(S.i);
-  }
-  if(c2!="advance")return c2}
- return "advance"}
-/* ---------- tema ---------- */
-const themeToggle=$("#theme-toggle");
-const themeKey="simulador-oral:theme";
-function setTheme(dark){
- document.documentElement.dataset.theme=dark?"dark":"light";
- themeToggle.setAttribute("aria-pressed",String(dark));
- $('meta[name="theme-color"]').content=dark?"#101f34":"#edf5ff";
+ warn("");
+ setState("review");
+ const reviewAudio=showRv(entry);
+ const c2=await new Promise(res=>{S.abort=k=>{S.abort=null;res(k=="finish"||k=="next"?"advance":k)}});
+ reviewAudio?.pause();
+ if(!isCurrentPractice(items))return;
+ hideRv();
+ if(c2==="repeat"){
+  if(previous)S.log.set(S.i,previous);
+  else S.log.delete(S.i);
+ }
+ return c2;
 }
-try{setTheme(localStorage.getItem(themeKey)==="dark")}catch(e){}
-themeToggle.addEventListener("click",()=>{
- const dark=themeToggle.getAttribute("aria-pressed")!=="true";
- setTheme(dark);
- try{localStorage.setItem(themeKey,dark?"dark":"light")}catch(e){}
+const languageSelect=$("#ui-language");
+function setSectionLink(inVerbs){
+ const link=$("#open-pronunciation");
+ link.href=inVerbs?"#practice":"#pronunciacion";
+ link.dataset.destination=inVerbs?"courses":"verbs";
+ link.textContent=inVerbs?ui("Cursos","Courses"):ui("Verbos","Verbs");
+ link.setAttribute("aria-label",inVerbs?ui("Ir a Cursos","Go to Courses"):ui("Ir a Verbos","Go to Verbs"));
+}
+$("#open-pronunciation").addEventListener("click",event=>{
+ if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+ event.preventDefault();
+ if(event.currentTarget.dataset.destination==="verbs")return showPronunciation();
+ leavePractice();
+ setScreenHistory("#practice");
+ home();
+ focusScreen();
+ $("#practice").scrollIntoView();
 });
+function updateHeaderLanguage(){
+ document.documentElement.lang=uiLanguage;
+ document.title=ui("Simulador de examen oral","Oral exam simulator");
+ $("#brand-title").textContent=ui("Práctica oral de inglés","English speaking practice");
+ setSectionLink($("#open-pronunciation").dataset.destination==="courses");
+ languageSelect.setAttribute("aria-label",ui("Idioma de la interfaz","Interface language"));
+ languageSelect.value=uiLanguage;
+}
+function refreshHomeLanguage(form){
+ const generalVerbs=Boolean(form.querySelector("#verb-modes"));
+ const panels=[...form.querySelectorAll(".modes")];
+ const modes=panels.map(panel=>panel.dataset.selectedMode);
+ const selects=[...form.querySelectorAll("select")].map(input=>[input.id,input.value]);
+ const choices=new Map([...form.querySelectorAll(".lc")].map(input=>[input.value,input.checked]));
+ const openGroups=[...form.querySelectorAll(".section-group")].map(group=>group.open);
+ if(generalVerbs)showVerbPractice(false);
+ else home();
+ A.querySelectorAll(".modes").forEach((panel,index)=>{
+  if(modes[index])panel.dataset.selectedMode=modes[index];
+ });
+ for(const [id,value] of selects)document.getElementById(id).value=value;
+ A.querySelectorAll(".lc").forEach(input=>input.checked=choices.get(input.value));
+ A.querySelectorAll(".section-group").forEach((group,index)=>{
+  group.open=openGroups[index];
+  updateSectionCount(group);
+ });
+ if(generalVerbs){
+  const mode=[...$("#verb-modes").querySelectorAll('input[name="mode"]')].find(input=>input.value===modes[0]);
+  mode?.click();
+ }else A.querySelectorAll('[role="tab"]')[practiceTab].click();
+}
+languageSelect.addEventListener("change",()=>{
+ uiLanguage=languageSelect.value==="en"?"en":"es";
+ try{localStorage.setItem(languageKey,uiLanguage)}catch(e){}
+ updateHeaderLanguage();
+ const form=$("#practice");
+ if(form)return refreshHomeLanguage(form);
+ if($("#pronunciation-verb")){
+  const selected=Number($("#pronunciation-verb [aria-pressed=true]").dataset.verb);
+  const speed=Number($("#pronunciation-playback-speed").value);
+  stopPronunciation();
+  A.innerHTML=verbsPage(false,pronunciationPanel());
+  return setupPronunciation(selected,speed);
+ }
+ restoreScreen();
+});
+updateHeaderLanguage();
 restoreScreen();
