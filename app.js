@@ -89,6 +89,7 @@ function dyn(o,lang){
  return null}
 function model(it,lang="en"){
  if(it.kind==="verb")return it.answer;
+ if(it.kind==="house")return it.en;
  if(it.example)return it.example[lang];
  if(it.kind==="ask"){
   const q=D.lessons[it.l].qs;
@@ -277,6 +278,7 @@ function showVerbPractice(record=true){
  if(record)focusScreen();
 }
 let practiceTab=0;
+let course2Tab=0;
 function verbOptions(modes){
  return modeOptions(modes.map(mode=>{
   const config=VERB_MODES[mode];
@@ -309,27 +311,175 @@ function home(){
    ${SRC?"":`<p class="notice">${ui("Tu navegador no tiene reconocimiento de voz. Puedes responder en voz alta y consultar el repaso.","Speech recognition is unavailable in this browser. You can answer aloud and open the review.")}</p>`}
    <section class="box setup">
     <div class="practice-tabs" id="practice-tabs" role="tablist" aria-label="${ui("Secciones de práctica","Practice sections")}">
-     <button type="button" class="alt" role="tab" id="practice-modes-tab" aria-controls="practice-modes" aria-selected="true">${ui("Curso 1","Course 1")}</button>
-     <button type="button" class="alt" role="tab" id="exam2-modes-tab" aria-controls="exam2-modes" aria-selected="false" tabindex="-1">${ui("Curso 2","Course 2")}</button>
+     <button type="button" class="alt" role="tab" id="practice-modes-tab" aria-controls="practice-modes" aria-selected="true">${ui("Curso 1A","Course 1A")}</button>
+     <button type="button" class="alt" role="tab" id="exam2-modes-tab" aria-controls="exam2-modes" aria-selected="false" tabindex="-1">${ui("Curso 1B","Course 1B")}</button>
     </div>
     <div class="modes" id="practice-modes" role="tabpanel" aria-labelledby="practice-modes-tab">
      ${modeOptions(modes)}
     </div>
-    <div class="modes exam2-modes" id="exam2-modes" role="tabpanel" aria-labelledby="exam2-modes-tab" hidden>
-     <h3>${ui("Preguntas del examen","Exam questions")}</h3>
+    <div id="exam2-modes" role="tabpanel" aria-labelledby="exam2-modes-tab" hidden>
+     <div class="practice-tabs course2-tabs" id="course2-tabs" role="tablist" aria-label="${ui("Secciones del Curso 2","Course 2 sections")}">
+      <button type="button" class="alt" role="tab" id="course2-exam-tab" aria-controls="course2-exam">${ui("Examen","Exam")}</button>
+      <button type="button" class="alt" role="tab" id="course2-verbs-tab" aria-controls="course2-verbs">${ui("Verbos","Verbs")}</button>
+      <button type="button" class="alt" role="tab" id="course2-vocabulary-tab" aria-controls="course2-vocabulary">${ui("Vocabulario","Vocabulary")}</button>
+     </div>
+     <div class="modes exam2-modes" id="course2-exam" role="tabpanel" aria-labelledby="course2-exam-tab">
+      <h3>${ui("Preguntas del examen","Exam questions")}</h3>
      ${modeOptions([
       ["exam2",ui("Cuestionario completo","Full question set"),ui("Las 40 preguntas de Question Time 1B y Review & Check 7 & 8.","All 40 prompts from Question Time 1B and Review & Check 7 & 8.")],
       ["exam2-section",ui("Por sección","By section"),ui("Elige una o varias lecciones, el episodio de inglés práctico o el repaso.","Choose one or more lessons, the Practical English episode, or the review.")],
       ["exam2-mix","Mix",ui("15 preguntas al azar de las lecciones y Practical English.","15 random questions from the lessons and Practical English.")],
       ["exam2-simulation",ui("Simulacro del Curso 2","Course 2 mock exam"),ui("5 preguntas al azar y 2 de Review & Check 7 & 8.","5 random questions and 2 Review & Check 7 & 8 prompts.")]
      ])}
-     <h3>${ui("Verbos en pasado simple","Simple past verbs")}</h3>
-     ${verbOptions(EXAM2_VERB_MODES)}
+     </div>
+     <div class="modes exam2-modes" id="course2-verbs" role="tabpanel" aria-labelledby="course2-verbs-tab" hidden>
+      <h3>${ui("Verbos en pasado simple","Simple past verbs")}</h3>
+      ${verbOptions(EXAM2_VERB_MODES)}
+     </div>
+     <div id="course2-vocabulary" role="tabpanel" aria-labelledby="course2-vocabulary-tab" hidden>${courseVocabularyLinks()}</div>
     </div>
     ${practiceSettings()}
    </section>
   </form>`;
  setupModeSettings();
+ $("#course2-vocabulary").addEventListener("click",event=>{
+  const link=event.target.closest("a[data-activity]");
+  if(!link||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();
+  setScreenHistory("#curso-2-vocabulario",true);
+  setScreenHistory(link.hash,false,{fromVocabulary:true});
+  restoreScreen();
+ });
+}
+const vocabularyExpressions=Object.entries(COURSE2_EXPRESSIONS).flatMap(([verb,{past,phrases}])=>
+ phrases.map(([phrase,hint])=>({verb,past,phrase,hint}))
+);
+const vocabularyPractice={
+ expressions:{order:shuf(vocabularyExpressions),index:0,revealed:false,feedback:""},
+ house:{category:0,index:0,revealed:false}
+};
+function courseVocabularyLinks(){
+ const activities=[
+  ["expressions","#vocabulario-expresiones",ui("Go, have y get","Go, have and get"),ui("Completa la expresión con el verbo correcto.","Complete the phrase with the right verb.")],
+  ["house","#vocabulario-casa",ui("La casa","The house"),ui("Practica habitaciones, objetos y partes de la casa.","Practice rooms, objects, and parts of the house.")]
+ ];
+ return `<div class="vocabulary-activities">${activities.map(([activity,hash,title,detail])=>`
+  <a href="${hash}" class="vocabulary-link" data-activity="${activity}">
+   <strong>${title}</strong><span>${detail}</span>
+  </a>`).join("")}</div>`;
+}
+function showCourseVocabularyMenu(){
+ leavePractice();
+ practiceTab=1;
+ course2Tab=2;
+ if(!$("#course2-vocabulary"))home();
+ else $("#exam2-modes-tab").click();
+ focusScreen();
+ $("#practice").scrollIntoView();
+}
+function showVocabularyActivity(activity, reset=true){
+ if(reset){
+  if(activity==="expressions")Object.assign(vocabularyPractice.expressions,{order:shuf(vocabularyExpressions),index:0,revealed:false,feedback:""});
+  else Object.assign(vocabularyPractice.house,{category:0,index:0,revealed:false});
+ }
+ leavePractice();
+ stopPronunciation();
+ setSectionLink(false);
+ const isExpression=activity==="expressions";
+ const expressions=vocabularyPractice.expressions,house=vocabularyPractice.house;
+ const title=isExpression?ui("Go, have y get","Go, have and get"):ui("La casa","The house");
+ A.innerHTML=`<div class="vocabulary-page">
+  <header class="page-heading">
+   <h1>${title}</h1>
+  </header>
+  <section class="box vocabulary-practice" id="vocabulary-card"></section>
+ </div>`;
+ const card=$("#vocabulary-card");
+ function render(){
+  const state=isExpression?expressions:house;
+  const words=COURSE2_HOUSE[house.category].words;
+  const total=isExpression?expressions.order.length:words.length;
+  const last=state.index===total-1;
+  const expression=expressions.order[expressions.index];
+  const [word,translation]=words[house.index];
+  const prompt=isExpression?`<span lang="en">___ ${esc(expression.phrase)}</span>`:`<span>${ui("Practica hablando","Speaking practice")}</span>`;
+  const answer=isExpression
+   ?`<strong lang="en">${esc(expression.verb+" "+expression.phrase)}</strong>
+     <span>${ui("En pasado","In the past")} · <span lang="en">${esc("I "+expression.past+" "+expression.phrase.replace(/ \(.+\)$/,"")+".")}</span></span>`
+   :`<strong lang="en">${esc(word)}</strong>`;
+  card.innerHTML=`
+   <div class="vocabulary-meta">
+    ${isExpression?"":`<label class="field">${ui("Categoría","Category")}
+     <select id="house-category">${COURSE2_HOUSE.map(({title},i)=>`<option value="${i}"${i===house.category?" selected":""}>${ui(...title)}</option>`).join("")}</select>
+    </label>`}
+    <div class="vocabulary-progress">
+     <p class="cnt">${state.index+1} ${ui("de","of")} ${total}</p>
+     <progress value="${state.index+1}" max="${total}" aria-label="${ui("Progreso de la actividad","Activity progress")}"></progress>
+    </div>
+   </div>
+   <div class="vocabulary-heading">
+    <p class="muted ${isExpression?"vocabulary-instruction":""}">${isExpression?ui("Completa la expresión","Complete the phrase"):ui("¿Cómo se dice en inglés?","How do you say it in English?")}</p>
+    <h2 tabindex="-1" id="vocabulary-prompt">${prompt}</h2>
+    ${!isExpression?`<p class="muted">${ui("Escucha cada palabra en español y responde en inglés.","Listen to each word in Spanish and answer in English.")}</p>`:""}
+    ${isExpression?`<p class="muted" lang="es">${esc(expression.hint)}</p>`:""}
+   </div>
+   ${isExpression?`<div class="vocabulary-choices" role="group" aria-label="Go, have, get">
+    ${Object.keys(COURSE2_EXPRESSIONS).map(verb=>`<button type="button" class="alt${state.revealed&&verb===expression.verb?" correct-choice":""}" lang="en" data-guess="${verb}"${state.revealed?" disabled":""}>${verb}</button>`).join("")}
+   </div>`:""}
+   <div class="vocabulary-feedback" tabindex="-1" aria-live="polite"${(!state.feedback||state.feedback==="revealed")?" hidden":""}>
+    ${isExpression&&state.feedback==="correct"?`<strong class="vocabulary-correct">${ui("Correcto","Correct")}</strong>`:""}
+    ${isExpression&&state.feedback==="retry"?`<span>${ui("Intenta con otro verbo.","Try another verb.")}</span>`:""}
+    ${state.revealed&&!isExpression?answer:""}
+   </div>
+   <div class="vocabulary-actions">
+    ${!isExpression?`<button type="button" class="primary-action" data-house-start>${ui("Empezar práctica","Start practice")}</button>`:state.revealed?`<button type="button" class="primary-action" data-vocabulary-next>${last?ui("Volver a empezar","Start again"):ui("Siguiente","Next")}</button>`
+     :`<button type="button" class="${isExpression?"quiet":"primary-action"}" data-vocabulary-reveal>${ui("Ver respuesta","Show answer")}</button>`}
+   </div>`;
+ }
+ card.addEventListener("change",event=>{
+  if(event.target.id!=="house-category")return;
+  Object.assign(house,{category:Number(event.target.value),index:0,revealed:false});
+  render();
+  card.querySelector("#house-category").focus();
+ });
+ card.addEventListener("click",event=>{
+  const button=event.target.closest("button");
+  if(!button)return;
+  const state=isExpression?expressions:house;
+  let focus=".vocabulary-feedback";
+  if(button.hasAttribute("data-house-start")){
+   const items=COURSE2_HOUSE[house.category].words.map(([en,es],index)=>({n:"#"+(index+1),kind:"house",es,en,audio:`audio_casa_en/${house.category}-${index}.wav`}));
+   launchPractice(items,{verbMode:null,qlang:"es",speed:1});
+   return;
+  }
+  if(button.dataset.guess){
+   const correct=button.dataset.guess===expressions.order[expressions.index].verb;
+   state.revealed=correct;
+   state.feedback=correct?"correct":"retry";
+   if(!correct){
+    const feedback=card.querySelector(".vocabulary-feedback");
+    feedback.hidden=false;
+    feedback.textContent=ui("Intenta con otro verbo.","Try another verb.");
+    return;
+   }
+  }else if(button.hasAttribute("data-vocabulary-reveal")){
+   state.revealed=true;
+   if(isExpression){state.feedback="revealed";focus='[data-vocabulary-next]';}
+  }else if(button.hasAttribute("data-vocabulary-next")){
+   const total=isExpression?expressions.order.length:COURSE2_HOUSE[house.category].words.length;
+   state.index=(state.index+1)%total;
+   state.revealed=false;
+   if(isExpression){
+    state.feedback="";
+    if(state.index===0)state.order=shuf(vocabularyExpressions);
+   }
+   focus="#vocabulary-prompt";
+  }else return;
+  render();
+  card.querySelector(focus).focus();
+ });
+ render();
+ focusScreen();
 }
 function practiceSettings(){
  return ` <section class="session-settings" id="session-settings" aria-labelledby="settings-title" hidden>
@@ -360,21 +510,36 @@ function updateSectionCount(group){
  group.querySelector(".section-count").textContent=`${selected} ${ui("de","of")} ${total}`;
  group.querySelector(".section-select-all").textContent=sectionSelectionLabel(selected===total);
 }
-function setupModeSettings(){
- const form=$("#practice"),settings=$("#session-settings");
- const tabs=[...form.querySelectorAll('[role="tab"]')];
- const panels=tabs.length?tabs.map(tab=>document.getElementById(tab.getAttribute("aria-controls"))):[form.querySelector("#verb-modes")];
- let selected=null;
- function selectMode(panel,radio){
-  if(tabs.length)practiceTab=panels.indexOf(panel);
-  if(selected&&selected!==radio)selected.checked=false;
-  selected=radio;
-  tabs.forEach((tab,index)=>{
-   const active=panels[index]===panel;
-   panels[index].hidden=!active;
+function setupTabs(tablist,onSelect){
+ const tabs=[...tablist.querySelectorAll('[role="tab"]')];
+ function select(index){
+  tabs.forEach((tab,i)=>{
+   const active=i===index;
+   document.getElementById(tab.getAttribute("aria-controls")).hidden=!active;
    tab.setAttribute("aria-selected",String(active));
    tab.tabIndex=active?0:-1;
   });
+  onSelect(index,document.getElementById(tabs[index].getAttribute("aria-controls")));
+ }
+ tabs.forEach((tab,i)=>tab.addEventListener("click",()=>select(i)));
+ tablist.addEventListener("keydown",event=>{
+  const index=tabs.indexOf(event.target);
+  if(index<0)return;
+  const keys={ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:tabs.length-1};
+  const target=keys[event.key];
+  if(!Number.isInteger(target))return;
+  event.preventDefault();
+  select(target);
+  tabs[target].focus();
+ });
+ return select;
+}
+function setupModeSettings(){
+ const form=$("#practice"),settings=$("#session-settings");
+ let selected=null;
+ function selectMode(panel,radio){
+  if(selected&&selected!==radio)selected.checked=false;
+  selected=radio;
   settings.hidden=!radio;
   if(!radio)return;
   radio.checked=true;
@@ -388,22 +553,21 @@ function setupModeSettings(){
   $("#verb-count-setting").hidden=!isVerb||Boolean(VERB_MODES[mode].verbs);
   $("#msg").hidden=true;
  }
- function selectTab(index){
-  const panel=panels[index];
+ function restoreMode(panel){
   const radios=[...panel.querySelectorAll('input[name="mode"]')];
   const radio=radios.find(option=>option.value===panel.dataset.selectedMode)||null;
   selectMode(panel,radio);
  }
- tabs.forEach((tab,index)=>tab.addEventListener("click",()=>selectTab(index)));
- $("#practice-tabs")?.addEventListener("keydown",event=>{
-  const index=tabs.indexOf(event.target);
-  if(index<0)return;
-  const keys={ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:tabs.length-1};
-  const target=keys[event.key];
-  if(!Number.isInteger(target))return;
-  event.preventDefault();
-  selectTab(target);
-  tabs[target].focus();
+ const course2Tabs=$("#course2-tabs");
+ const selectCourse2=course2Tabs&&setupTabs(course2Tabs,(index,panel)=>{
+  course2Tab=index;
+  restoreMode(panel);
+ });
+ const courseTabs=$("#practice-tabs");
+ const selectCourse=courseTabs&&setupTabs(courseTabs,(index,panel)=>{
+  practiceTab=index;
+  if(index===1)selectCourse2(course2Tab);
+  else restoreMode(panel);
  });
  form.addEventListener("click",event=>{
   const bulk=event.target.closest("[data-section-selection]");
@@ -433,7 +597,8 @@ function setupModeSettings(){
   if(input.classList.contains("lc"))updateSectionCount(input.closest(".section-group"));
   if(input.name==="mode"&&input.checked)selectMode(input.closest(".modes"),input);
  });
- selectTab(tabs.length?practiceTab:0);
+ if(selectCourse)selectCourse(practiceTab);
+ else restoreMode($("#verb-modes"));
 }
 async function start(){
  const selected=$("#practice input[name=mode]:checked");
@@ -574,12 +739,13 @@ function reviewAnswer(entry,qlang){
 function oralModelAnswer(entry,qlang){
  return `<dd lang="en">${esc(qlang==="es"?entry.it.en:entry.model)}</dd>`;
 }
+function itIsQuestion(item){return item.kind!=="house"}
 function showRv(e){
  const review=$("#rv");
  if(!review)return;
  const isVerb=e.it.kind==="verb";
  const words=isVerb?verbFormWords(e.model):[];
- const questionFile=!isVerb&&S.qlang==="es"?(globalThis.ENGLISH_AUDIO||MAN)?.["en|"+e.it.en]:null;
+ const questionFile=!isVerb&&itIsQuestion(e.it)&&S.qlang==="es"?(globalThis.ENGLISH_AUDIO||MAN)?.["en|"+e.it.en]:null;
  const prompt=reviewPrompt(e.it,S.qlang);
  const reviewHeading=questionFile?`<div class="review-question-header">
   <div>${prompt}</div>
@@ -590,13 +756,15 @@ function showRv(e){
   <span class="review-model-actions">${words.map((word,i)=>
    `<button type="button" class="alt" data-model="${i}" aria-label="${ui("Escuchar","Listen to")} ${esc(word)}">${ui("Escuchar","Listen")}${words.length>1?` <span lang="en">${esc(word)}</span>`:""}</button>`
   ).join("")}</span>
-  <audio preload="none" src="${verbAudioPath(words[0],true)}"></audio></dd>`:oralModelAnswer(e,S.qlang);
+  <audio preload="none" src="${verbAudioPath(words[0],true)}"></audio></dd>`:e.it.kind==="house"?`<dd class="review-model"><span lang="en">${esc(e.it.en)}</span>
+  <button type="button" class="alt sm" data-house-audio>${ui("Escuchar","Listen")}</button>
+  <audio preload="none" src="${esc(e.it.audio)}"></audio></dd>`:oralModelAnswer(e,S.qlang);
  $("#orb").hidden=true;
  $("#timer").hidden=true;
  review.innerHTML=`
   ${reviewHeading}
   <dl class="comparison"><div><dt>${ui("Tu respuesta","Your answer")}</dt><dd>${esc(reviewAnswer(e,S.qlang))}</dd></div>
-   <div><dt>${modelHeading(S.qlang)}</dt>${modelAnswer}</div></dl>
+   <div><dt>${e.it.kind==="house"?ui("Respuesta modelo","Sample answer"):modelHeading(S.qlang)}</dt>${modelAnswer}</div></dl>
   ${e.recognitionNote?`<p class="muted">${esc(e.recognitionNote)}</p>`:""}
   <p class="muted">${S.verbMode?ui("Tiempo para responder","Time to answer"):ui("Duración","Duration")}: ${e.secs.toFixed(1)} s</p>`;
  review.hidden=false;
@@ -611,6 +779,9 @@ function showRv(e){
  }
  review.querySelector("[data-listen-question]")?.addEventListener("click",()=>{
   playReviewAudio(questionFile,ui("No se pudo reproducir la pregunta.","Could not play the question."));
+ });
+ review.querySelector("[data-house-audio]")?.addEventListener("click",()=>{
+  playReviewAudio(e.it.audio,ui("No se pudo reproducir el audio.","Could not play the audio."));
  });
  review.querySelector(".review-model-actions")?.addEventListener("click",event=>{
   const button=event.target.closest("button[data-model]");
@@ -688,6 +859,9 @@ function setScreenHistory(hash,replace=false,state=null){
  else history.pushState(state,"",url);
 }
 function restoreScreen(){
+ if(location.hash==="#curso-2-vocabulario")return showCourseVocabularyMenu();
+ if(location.hash==="#vocabulario-expresiones")return showVocabularyActivity("expressions");
+ if(location.hash==="#vocabulario-casa")return showVocabularyActivity("house");
  if(location.hash==="#pronunciacion")return showPronunciation(false);
  if(location.hash==="#practicar-verbos")return showVerbPractice(false);
  if(location.hash==="#respuestas")return answers(false);
@@ -1116,11 +1290,11 @@ async function answerPrompt(parts,items,isVerb=false,file){
  const action=await waitAfterPrompt();
  if(!isCurrentPractice(items))return;
  if(action)return {cmd:action};
- let result=await listen(20,isVerb);
+ let result=await listen(20,isVerb||items[S.i]?.kind==="house");
  while(result.cmd==="retry-listening"&&isCurrentPractice(items)){
   warn("");
   sessionAction("#session-reveal",revealLabel(),"reveal");
-  result=await listen(20,isVerb);
+  result=await listen(20,isVerb||items[S.i]?.kind==="house");
  }
  return result;
 }
@@ -1147,7 +1321,7 @@ async function runItem(it,items){
   secs+=r2.secs||0;
  }
  const counted=!consulted&&Boolean(text);
- const example=model(it);
+ const example=it.kind==="house"?it.en:model(it);
  const recognitionNote=isVerb&&!consulted?verbRecognitionNote(text,example,r.alternatives||[]):"";
  const previous=S.log.get(S.i);
  const entry={it,ans:text,secs,model:example,recognitionNote,counted,consulted};
@@ -1212,7 +1386,7 @@ function refreshHomeLanguage(form){
  if(generalVerbs){
   const mode=[...$("#verb-modes").querySelectorAll('input[name="mode"]')].find(input=>input.value===modes[0]);
   mode?.click();
- }else A.querySelectorAll('[role="tab"]')[practiceTab].click();
+ }else $("#practice-tabs").querySelectorAll('[role="tab"]')[practiceTab].click();
 }
 languageSelect.addEventListener("change",()=>{
  uiLanguage=languageSelect.value==="en"?"en":"es";
@@ -1220,6 +1394,8 @@ languageSelect.addEventListener("change",()=>{
  updateHeaderLanguage();
  const form=$("#practice");
  if(form)return refreshHomeLanguage(form);
+ if(location.hash==="#vocabulario-expresiones")return showVocabularyActivity("expressions",false);
+ if(location.hash==="#vocabulario-casa")return showVocabularyActivity("house",false);
  if($("#pronunciation-verb")){
   const selected=Number($("#pronunciation-verb [aria-pressed=true]").dataset.verb);
   const speed=Number($("#pronunciation-playback-speed").value);

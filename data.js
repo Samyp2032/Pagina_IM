@@ -586,3 +586,86 @@ const D={
 }
 
 };
+
+const COURSE2_EXPRESSIONS = {
+ go: {past:"went", phrases:[
+  ["by bus (by car, by plane)","Ir en autobús (en coche, en avión)"],
+  ["for a walk","Salir a caminar"],
+  ["home (from school)","Ir a casa (desde la escuela)"],
+  ["out (on Friday night)","Salir (el viernes por la noche)"],
+  ["shopping","Ir de compras"],
+  ["to a restaurant","Ir a un restaurante"],
+  ["to bed (late)","Irse a dormir (tarde)"],
+  ["to church (to a mosque, to a temple)","Ir a la iglesia (a una mezquita, a un templo)"],
+  ["to the beach","Ir a la playa"],
+  ["back (to work)","Regresar (al trabajo)"],
+  ["on vacation","Irse de vacaciones"],
+  ["swimming","Ir a nadar"],
+  ["dancing","Ir a bailar"],
+  ["jogging","Salir a trotar"],
+  ["camping","Ir a acampar"],
+  ["sightseeing","Ir a conocer lugares turísticos"],
+  ["on a trip","Ir de viaje"],
+  ["skiing","Ir a esquiar"]
+ ]},
+ have: {past:"had", phrases:[
+  ["a car (or a bike)","Tener un auto (o una bicicleta)"],
+  ["long hair","Tener el pelo largo"],
+  ["breakfast","Desayunar"],
+  ["lunch","Almorzar"],
+  ["dinner","Cenar"],
+  ["a drink","Tomar una bebida"],
+  ["a good time","Pasarla bien"],
+  ["a sandwich","Comer un sándwich"],
+  ["a sister (or a brother)","Tener una hermana (o un hermano)"],
+  ["a shower","Ducharse"],
+  ["a snack","Comer un refrigerio"],
+  ["a rest","Descansar"],
+  ["a coffee","Tomar un café"],
+  ["a walk","Dar un paseo"],
+  ["a bath","Darse un baño"]
+ ]},
+ get: {past:"got", phrases:[
+  ["a newspaper","Conseguir un periódico"],
+  ["a taxi","Tomar un taxi"],
+  ["an email","Recibir un correo electrónico"],
+  ["dressed","Vestirse"],
+  ["home","Llegar a casa"],
+  ["to the airport","Llegar al aeropuerto"],
+  ["up (early, late)","Levantarse (temprano, tarde)"],
+  ["a haircut","Cortarse el pelo"],
+  ["ready","Prepararse"],
+  ["married","Casarse"],
+  ["angry","Enojarse"],
+  ["lost","Perderse"],
+  ["a cold","Resfriarse"],
+  ["excited","Emocionarse"],
+  ["a break","Tener un descanso"],
+  ["tired","Cansarse"]
+ ]}
+};
+
+const COURSE2_HOUSE = [
+ {title:["Habitaciones y espacios","Rooms"], words:[
+  ["a bathroom","Un baño"],["a bedroom","Una recámara"],["a dining room","Un comedor"],
+  ["a garage","Un garaje"],["a hall","Un pasillo"],["a kitchen","Una cocina"],
+  ["a living room","Una sala"],["a study / an office","Un estudio / una oficina"],["a yard","Un patio"]
+ ]},
+ {title:["Partes de la casa","Parts of a house"], words:[
+  ["a balcony","Un balcón"],["a ceiling","Un techo interior"],["a floor","Un piso"],
+  ["stairs","Escaleras"],["a wall","Una pared"]
+ ]},
+ {title:["Muebles y objetos","Things in a room"], words:[
+  ["an armchair","Un sillón"],["a bathtub","Una tina"],["a bed","Una cama"],
+  ["a cupboard","Una alacena"],["a dishwasher","Un lavavajillas"],["a fireplace","Una chimenea"],
+  ["a light","Una luz"],["a microwave","Un microondas"],["a mirror","Un espejo"],
+  ["a plant","Una planta"],["a refrigerator / a fridge","Un refrigerador"],["a rug","Un tapete"],
+  ["a shelf (shelves)","Un estante (estantes)"],["a shower","Una regadera"],
+  ["a sofa / a couch","Un sofá"],["a stove","Una estufa"],["a toilet","Un inodoro"],
+  ["a wardrobe","Un armario"],["a washing machine","Una lavadora"]
+ ]},
+ {title:["Vocabulario adicional","Additional vocabulary"], words:[
+  ["upstairs","Arriba / en el piso de arriba"],["downstairs","Abajo / en el piso de abajo"],
+  ["heat","Calefacción"],["central air conditioning","Aire acondicionado central"]
+ ]}
+];
