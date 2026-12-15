@@ -181,6 +181,26 @@ button:hover, .button:hover { background: var(--control-hover); }
 .verb-navigation a { padding-inline: .4rem; line-height: 1.2; }
 .verb-navigation a[aria-current="page"] { background: var(--control); border-color: var(--control); color: #fff; }
 .pronunciation h2 { margin-bottom: .4rem; font-size: clamp(1.3rem, 4vw, 1.6rem); }
+.pronunciation-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+}
+.pronunciation-heading > div { flex: 1 1 14rem; }
+.pronunciation-translation {
+  display: grid;
+  align-self: start;
+  gap: .15rem;
+  margin-left: auto;
+  max-width: 100%;
+  text-align: right;
+}
+.pronunciation-translation strong {
+  color: var(--blue);
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
 .pronunciation-pagination {
   display: flex;
   flex-wrap: wrap;

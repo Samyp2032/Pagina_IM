@@ -146,8 +146,16 @@ function speedOptions(){
 }
 function pronunciationPanel(){
  return `<section class="box pronunciation" aria-labelledby="pronunciation-title">
-  <h2 id="pronunciation-title">${ui("Pronunciación de verbos","Verb pronunciation")}</h2>
-  <p class="muted">${ui("Escucha una forma y repítela en voz alta.","Listen to a verb form and repeat it aloud.")}</p>
+  <div class="pronunciation-heading">
+   <div>
+    <h2 id="pronunciation-title">${ui("Pronunciación de verbos","Verb pronunciation")}</h2>
+    <p class="muted">${ui("Escucha una forma y repítela en voz alta.","Listen to a verb form and repeat it aloud.")}</p>
+   </div>
+   <p class="pronunciation-translation">
+    <span class="muted">${ui("Traducción","Spanish translation")}</span>
+    <strong id="pronunciation-translation" lang="es" aria-live="polite"></strong>
+   </p>
+  </div>
   <nav class="pronunciation-pagination" aria-label="${ui("Páginas de verbos","Verb pages")}">
    <button type="button" class="alt" data-page="-1" aria-label="${ui("Página anterior","Previous page")}">${ui("Anterior","Previous")}</button>
    <span class="muted" id="pronunciation-page" aria-live="polite"></span>
@@ -172,6 +180,7 @@ function setupPronunciation(initialVerb=0,initialSpeed=1){
  const list=$("#pronunciation-verb"),forms=$(".pronunciation-forms"),audio=$("#pronunciation-audio");
  const status=$(".pronunciation-status"),speed=$("#pronunciation-playback-speed");
  const next=$("#pronunciation-next"),pager=$(".pronunciation-pagination");
+ const translation=$("#pronunciation-translation");
  const pages=Math.ceil(VERBOS.length/VERBS_PER_PAGE);
  let selected=initialVerb,page=-1,playback=0;
  speed.value=String(initialSpeed);
@@ -190,6 +199,7 @@ function setupPronunciation(initialVerb=0,initialSpeed=1){
   for(const button of list.querySelectorAll("button")){
    button.setAttribute("aria-pressed",String(Number(button.dataset.verb)===selected));
   }
+  translation.textContent=VERB_TRANSLATIONS_ES[VERBOS[selected][0]];
   const last=selected===VERBOS.length-1;
   next.disabled=last;
   next.textContent=last?ui("Fin de la lista","End of list"):ui("Siguiente","Next");
